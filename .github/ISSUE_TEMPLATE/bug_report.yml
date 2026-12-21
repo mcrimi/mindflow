@@ -1,0 +1,47 @@
+name: Bug Report
+description: Report a bug or unexpected behavior in MindFlow
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: A clear, concise description of the bug.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Exact steps (shortcuts, clicks, theme/skin) to trigger the issue.
+      placeholder: |
+        1. Open MindFlow
+        2. Select a node and press Tab
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      description: What you expected to happen instead.
+    validations:
+      required: false
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: OS version, Apple Silicon/Intel, Node version (if running from source), and MindFlow version/commit.
+      placeholder: |
+        - OS: macOS 15.x (arm64)
+        - MindFlow: v1.0.0 (or commit hash)
+    validations:
+      required: false
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots or sample .mindflow.json
+      description: Drag and drop screenshots or paste a minimal map snippet if helpful.
+    validations:
+      required: false

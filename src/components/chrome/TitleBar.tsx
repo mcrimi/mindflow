@@ -1,0 +1,500 @@
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  ChevronDown,
+  Crosshair,
+  Download,
+  FileDown,
+  FilePlus2,
+  FolderOpen,
+  ListPlus,
+  Moon,
+  PanelLeft,
+  PanelRight,
+  Save,
+  Search,
+  Sun,
+  Tag,
+  Upload,
+} from 'lucide-react';
+import { usePluginSnapshot } from '../../hooks/usePluginSnapshot';
+import { getDesktopBridge } from '../../io/platform';
+import { getThemeById } from '../../model/defaults';
+import { useMindStore } from '../../store/useMindStore';
+import {
+  exportMapAction,
+  importMapAction,
+  openMapAction,
+  openRecentMapAction,
+  saveMapAction,
+} from '../../utils/fileActions';
+
+export const TitleBar: React.FC = () => {
+  const [fileMenuOpen, setFileMenuOpen] = useState(false);
+  const fileMenuRef = useRef<HTMLDivElement | null>(null);
+  const pluginSnap = usePluginSnapshot();
+
+  const doc = useMindStore((s) => s.document);
+  const isDirty = useMindStore((s) => s.isDirty);
+  const recentFiles = useMindStore((s) => s.recentFiles);
+  const leftSidebarOpen = useMindStore((s) => s.leftSidebarOpen);
+  const rightInspectorOpen = useMindStore((s) => s.rightInspectorOpen);
+  const focusMode = useMindStore((s) => s.focusMode);
+  const activeTagFilterIds = useMindStore((s) => s.activeTagFilterIds);
+  const updateAvailableCount = useMindStore((s) => s.updateAvailableCount);
+
+  const toggleLeftSidebar = useMindStore((s) => s.toggleLeftSidebar);
+  const toggleRightInspector = useMindStore((s) => s.toggleRightInspector);
+  const toggleFocusMode = useMindStore((s) => s.toggleFocusMode);
+  const clearTagFilters = useMindStore((s) => s.clearTagFilters);
+  const setDocumentTitle = useMindStore((s) => s.setDocumentTitle);
+  const beginTransaction = useMindStore((s) => s.beginTransaction);
+  const commitTransaction = useMindStore((s) => s.commitTransaction);
+  const discardTransaction = useMindStore((s) => s.discardTransaction);
+  const setTheme = useMindStore((s) => s.setTheme);
+  const setCommandPaletteOpen = useMindStore((s) => s.setCommandPaletteOpen);
+  const setQuickEntryOpen = useMindStore((s) => s.setQuickEntryOpen);
+  const setUpdateModalOpen = useMindStore((s) => s.setUpdateModalOpen);
+  const newDocument = useMindStore((s) => s.newDocument);
+  const loadSampleDocument = useMindStore((s) => s.loadSampleDocument);
+
+  const [editingTitle, setEditingTitle] = useState(doc.title);
+  const titleBeforeFocusRef = useRef(doc.title);
+  const isTitleFocusedRef = useRef(false);
+  useEffect(() => {
+    if (!isTitleFocusedRef.current) {
+      setEditingTitle(doc.title);
+    }
+  }, [doc.title]);
+
+  useEffect(() => {
+    if (!fileMenuOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (fileMenuRef.current && !fileMenuRef.current.contains(e.target as Node)) {
+        setFileMenuOpen(false);
+      }
+    };
+    window.addEventListener('mousedown', onDown);
+    return () => window.removeEventListener('mousedown', onDown);
+  }, [fileMenuOpen]);
+
+  const bridge = getDesktopBridge();
+  const isMac = bridge?.platform === 'darwin';
+  const theme = getThemeById(doc.themeId, pluginSnap.themes);
+
+  const toggleDarkLight = () => {
+    setTheme(theme.mode === 'dark' ? 'paper' : 'monochrome');
+  };
+
+  return (
+    <header className={`mf-titlebar ${isMac ? 'is-mac' : ''}`}>
+      <div className="mf-titlebar-left">
+        <button
+          type="button"
+          className={`mf-icon-btn mf-no-drag ${leftSidebarOpen ? 'is-active' : ''}`}
+          title="Toggle Outline Sidebar (⌘⇧1)"
+          aria-label="Toggle Outline Sidebar"
+          data-testid="toggle-sidebar-btn"
+          onClick={() => toggleLeftSidebar()}
+        >
+          <PanelLeft size={15} />
+        </button>
+
+        <div ref={fileMenuRef} className="mf-no-drag" style={{ position: 'relative' }}>
+          <button
+            type="button"
+            className="mf-icon-btn"
+            data-testid="file-menu-btn"
+            onClick={() => setFileMenuOpen((v) => !v)}
+            style={{ padding: '0 8px', fontSize: 12.5, fontWeight: 500 }}
+          >
+            <span>File</span>
+            <ChevronDown size={12} />
+          </button>
+
+          {fileMenuOpen && (
+            <div
+              className="mf-dropdown"
+              data-testid="file-menu-dropdown"
+              style={{ top: 34, left: 0, width: 246 }}
+            >
+              <button
+                type="button"
+                className="mf-menu-item"
+                onClick={() => {
+                  newDocument();
+                  setFileMenuOpen(false);
+                }}
+              >
+                <span style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+                  <FilePlus2 size={13.5} /> New Mind Map
+                </span>
+                <kbd className="kbd">⌘N</kbd>
+              </button>
+              <button
+                type="button"
+                className="mf-menu-item"
+                onClick={() => {
+                  loadSampleDocument();
+                  setFileMenuOpen(false);
+                }}
+              >
+                <span style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+                  <FilePlus2 size={13.5} /> Open Starter Map
+                </span>
+              </button>
+              <button
+                type="button"
+                className="mf-menu-item"
+                onClick={() => {
+                  setFileMenuOpen(false);
+                  void openMapAction();
+                }}
+              >
+                <span style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+                  <FolderOpen size={13.5} /> Open...
+                </span>
+                <kbd className="kbd">⌘O</kbd>
+              </button>
+              <button
+                type="button"
+                className="mf-menu-item"
+                data-testid="menu-import-btn"
+                onClick={() => {
+                  setFileMenuOpen(false);
+                  void importMapAction();
+                }}
+              >
+                <span style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+                  <Upload size={13.5} /> Import (.mindnode, OPML, MD)
+                </span>
+              </button>
+
+              {bridge && recentFiles.length > 0 && (
+                <>
+                  <div className="mf-menu-sep" />
+                  <div
+                    style={{
+                      padding: '4px 9px 2px',
+                      fontSize: 10.5,
+                      fontWeight: 600,
+                      color: 'var(--text-muted)',
+                      textTransform: 'uppercase',
+                    }}
+                  >
+                    Recent Maps
+                  </div>
+                  {recentFiles.slice(0, 4).map((fp) => (
+                    <button
+                      key={fp}
+                      type="button"
+                      className="mf-menu-item"
+                      title={fp}
+                      onClick={() => {
+                        setFileMenuOpen(false);
+                        void openRecentMapAction(fp);
+                      }}
+                    >
+                      <span
+                        style={{
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {fp.split(/[\\/]/).pop()}
+                      </span>
+                    </button>
+                  ))}
+                </>
+              )}
+
+              <div className="mf-menu-sep" />
+              <button
+                type="button"
+                className="mf-menu-item"
+                data-testid="menu-save-btn"
+                onClick={() => {
+                  setFileMenuOpen(false);
+                  void saveMapAction(false);
+                }}
+              >
+                <span style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+                  <Save size={13.5} /> Save
+                </span>
+                <kbd className="kbd">⌘S</kbd>
+              </button>
+              <button
+                type="button"
+                className="mf-menu-item"
+                onClick={() => {
+                  setFileMenuOpen(false);
+                  void saveMapAction(true);
+                }}
+              >
+                <span style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+                  <Save size={13.5} /> Save As...
+                </span>
+                <kbd className="kbd">⌘⇧S</kbd>
+              </button>
+
+              <div className="mf-menu-sep" />
+              <div
+                style={{
+                  padding: '4px 9px 2px',
+                  fontSize: 10.5,
+                  fontWeight: 600,
+                  color: 'var(--text-muted)',
+                  textTransform: 'uppercase',
+                }}
+              >
+                Export
+              </div>
+              <button
+                type="button"
+                className="mf-menu-item"
+                data-testid="export-markdown-btn"
+                onClick={() => {
+                  setFileMenuOpen(false);
+                  void exportMapAction('markdown');
+                }}
+              >
+                <span style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+                  <FileDown size={13.5} /> Markdown (.md)
+                </span>
+              </button>
+              <button
+                type="button"
+                className="mf-menu-item"
+                data-testid="export-opml-btn"
+                onClick={() => {
+                  setFileMenuOpen(false);
+                  void exportMapAction('opml');
+                }}
+              >
+                <span style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+                  <FileDown size={13.5} /> OPML (.opml)
+                </span>
+              </button>
+              <button
+                type="button"
+                className="mf-menu-item"
+                data-testid="export-svg-btn"
+                onClick={() => {
+                  setFileMenuOpen(false);
+                  void exportMapAction('svg');
+                }}
+              >
+                <span style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+                  <FileDown size={13.5} /> SVG Vector (.svg)
+                </span>
+              </button>
+              <button
+                type="button"
+                className="mf-menu-item"
+                onClick={() => {
+                  setFileMenuOpen(false);
+                  void exportMapAction('png');
+                }}
+              >
+                <span style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+                  <FileDown size={13.5} /> PNG 2× (.png)
+                </span>
+              </button>
+              <button
+                type="button"
+                className="mf-menu-item"
+                onClick={() => {
+                  setFileMenuOpen(false);
+                  void exportMapAction('pdf');
+                }}
+              >
+                <span style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+                  <FileDown size={13.5} /> PDF Document (.pdf)
+                </span>
+              </button>
+
+              {pluginSnap.exporters.map((exp) => (
+                <button
+                  key={`${exp.pluginId}:${exp.id}`}
+                  type="button"
+                  className="mf-menu-item"
+                  data-testid={`export-plugin-${exp.id}`}
+                  onClick={() => {
+                    setFileMenuOpen(false);
+                    void exportMapAction(exp.id);
+                  }}
+                >
+                  <span style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+                    <FileDown size={13.5} /> {exp.label}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="mf-doc-title-wrap mf-no-drag">
+          <input
+            aria-label="Document title"
+            data-testid="document-title-input"
+            className="mf-doc-title-input"
+            value={editingTitle}
+            onFocus={() => {
+              isTitleFocusedRef.current = true;
+              titleBeforeFocusRef.current = doc.title;
+              beginTransaction();
+            }}
+            onChange={(e) => {
+              const val = e.target.value;
+              setEditingTitle(val);
+              if (val.trim()) {
+                setDocumentTitle(val.trim(), false);
+              }
+            }}
+            onBlur={() => {
+              if (!isTitleFocusedRef.current) return;
+              isTitleFocusedRef.current = false;
+              const finalTitle = editingTitle.trim() || 'Untitled Map';
+              setEditingTitle(finalTitle);
+              if (finalTitle !== doc.title) {
+                setDocumentTitle(finalTitle, false);
+              }
+              if (finalTitle === titleBeforeFocusRef.current) {
+                discardTransaction();
+              } else {
+                commitTransaction();
+              }
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                if (isTitleFocusedRef.current) {
+                  isTitleFocusedRef.current = false;
+                  const finalTitle = editingTitle.trim() || 'Untitled Map';
+                  setEditingTitle(finalTitle);
+                  if (finalTitle !== doc.title) {
+                    setDocumentTitle(finalTitle, false);
+                  }
+                  if (finalTitle === titleBeforeFocusRef.current) {
+                    discardTransaction();
+                  } else {
+                    commitTransaction();
+                  }
+                }
+                (e.target as HTMLInputElement).blur();
+              } else if (e.key === 'Escape') {
+                e.preventDefault();
+                isTitleFocusedRef.current = false;
+                const prev = titleBeforeFocusRef.current;
+                setEditingTitle(prev);
+                setDocumentTitle(prev, false);
+                discardTransaction();
+                (e.target as HTMLInputElement).blur();
+              }
+            }}
+          />
+          {isDirty && (
+            <span
+              className="mf-dirty-dot"
+              title="Unsaved changes"
+              data-testid="dirty-indicator"
+            />
+          )}
+        </div>
+      </div>
+
+      <div className="mf-titlebar-center">
+        <button
+          type="button"
+          className="mf-cmd-trigger mf-no-drag"
+          data-testid="command-palette-trigger"
+          onClick={() => setCommandPaletteOpen(true)}
+        >
+          <Search size={13} />
+          <span className="mf-cmd-trigger-label">Search or run command...</span>
+          <kbd className="kbd">⌘K</kbd>
+        </button>
+      </div>
+
+      <div className="mf-titlebar-right">
+        {activeTagFilterIds.length > 0 && (
+          <button
+            type="button"
+            className="mf-pill-btn mf-no-drag"
+            data-testid="clear-tag-filter-btn"
+            onClick={clearTagFilters}
+            style={{
+              color: 'var(--accent)',
+              borderColor: 'color-mix(in srgb, var(--accent) 45%, transparent)',
+            }}
+          >
+            <Tag size={12} />
+            <span>{activeTagFilterIds.length} Tag Filter ×</span>
+          </button>
+        )}
+
+        {updateAvailableCount > 0 && (
+          <button
+            type="button"
+            className="mf-pill-btn mf-no-drag"
+            data-testid="titlebar-update-btn"
+            title={`${updateAvailableCount} update${updateAvailableCount === 1 ? '' : 's'} available`}
+            onClick={() => setUpdateModalOpen(true)}
+            style={{
+              color: 'var(--accent)',
+              background: 'var(--accent-soft)',
+              borderColor: 'color-mix(in srgb, var(--accent) 45%, transparent)',
+            }}
+          >
+            <Download size={12} />
+            <span>Update ({updateAvailableCount})</span>
+          </button>
+        )}
+
+        <button
+          type="button"
+          className="mf-pill-btn mf-no-drag"
+          title="Quick Entry Outline (⌘⇧E)"
+          data-testid="quick-entry-btn"
+          onClick={() => setQuickEntryOpen(true)}
+        >
+          <ListPlus size={13} />
+          <span>Quick Entry</span>
+        </button>
+
+        <button
+          type="button"
+          className={`mf-icon-btn mf-no-drag ${focusMode ? 'is-active' : ''}`}
+          title="Focus Mode (⌘⇧F)"
+          aria-label="Toggle Focus Mode"
+          data-testid="focus-mode-btn"
+          onClick={() => toggleFocusMode()}
+        >
+          <Crosshair size={15} />
+        </button>
+
+        <button
+          type="button"
+          className="mf-icon-btn mf-no-drag"
+          title={theme.mode === 'dark' ? 'Switch to Paper Light' : 'Switch to Monochrome Red'}
+          aria-label="Toggle Light/Dark Theme"
+          data-testid="theme-quick-toggle"
+          onClick={toggleDarkLight}
+        >
+          {theme.mode === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
+        </button>
+
+        <button
+          type="button"
+          className={`mf-icon-btn mf-no-drag ${rightInspectorOpen ? 'is-active' : ''}`}
+          title="Toggle Inspector (⌘⇧2)"
+          aria-label="Toggle Inspector"
+          data-testid="toggle-inspector-btn"
+          onClick={() => toggleRightInspector()}
+        >
+          <PanelRight size={15} />
+        </button>
+      </div>
+    </header>
+  );
+};

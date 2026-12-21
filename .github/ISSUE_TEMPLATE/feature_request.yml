@@ -1,0 +1,26 @@
+name: Feature Request
+description: Propose a new feature, theme, workflow, or plugin API hook
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem or workflow does this solve?
+      description: Describe the workflow friction or capability you'd love to see in MindFlow.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe how you'd like this to behave (UI, shortcuts, plugin hook, export format, etc.).
+    validations:
+      required: false
+  - type: checkboxes
+    id: plugin_check
+    attributes:
+      label: Scope
+      options:
+        - label: This could also work as a runtime TypeScript plugin
+        - label: I'd be interested in helping submit a PR for this

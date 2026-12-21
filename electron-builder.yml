@@ -1,0 +1,37 @@
+appId: com.mindflow.app
+productName: MindFlow
+copyright: Copyright © 2026 MindFlow
+directories:
+  output: release
+  buildResources: assets
+files:
+  - dist/**/*
+  - dist-electron/**/*
+  - examples/**/*
+  - package.json
+asarUnpack:
+  - node_modules/esbuild/**/*
+  - node_modules/@esbuild/**/*
+mac:
+  category: public.app-category.productivity
+  target:
+    - dmg
+    - zip
+  icon: assets/icon.png
+  identity: null
+  darkModeSupport: true
+fileAssociations:
+  - ext: mindflow
+    name: MindFlow Mind Map
+    role: Editor
+  - ext: opml
+    name: OPML Outline
+    role: Editor
+  - ext: mindnode
+    name: MindNode Document
+    role: Viewer
+dmg:
+  title: MindFlow
+  window:
+    width: 540
+    height: 380

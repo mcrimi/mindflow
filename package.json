@@ -1,0 +1,66 @@
+{
+  "name": "mindflow",
+  "version": "1.0.0",
+  "private": true,
+  "description": "MindFlow — Local-first macOS mind mapping studio with refined minimalist UI, organic auto-tidy layouts, and a runtime TypeScript plugin system",
+  "main": "dist-electron/main.js",
+  "author": "mcrimi",
+  "license": "MIT",
+  "homepage": "https://github.com/mcrimi/mindflow#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/mcrimi/mindflow.git"
+  },
+  "bugs": {
+    "url": "https://github.com/mcrimi/mindflow/issues"
+  },
+  "keywords": [
+    "mindmap",
+    "mind-mapping",
+    "macos",
+    "electron",
+    "local-first",
+    "react",
+    "typescript",
+    "productivity",
+    "plugins"
+  ],
+  "scripts": {
+    "dev:renderer": "vite --port 5173 --strictPort",
+    "build:electron": "node scripts/build-electron.mjs",
+    "build:renderer": "vite build",
+    "build": "npm run build:renderer && npm run build:electron",
+    "dev": "npm run build:electron && concurrently -k \"npm run dev:renderer\" \"wait-on http://localhost:5173 && VITE_DEV_SERVER_URL=http://localhost:5173 electron .\"",
+    "dev:mac": "npm run build:electron && concurrently -k \"npm run dev:renderer\" \"wait-on http://localhost:5173 && VITE_DEV_SERVER_URL=http://localhost:5173 electron .\"",
+    "start": "npm run build && electron .",
+    "package:mac": "npm run build && electron-builder --mac",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.electron.json --noEmit",
+    "test:unit": "vitest run",
+    "test:e2e:web": "playwright test tests/e2e/app.spec.ts",
+    "test:e2e:electron": "PW_ELECTRON=1 xvfb-run -a playwright test tests/e2e/electron.spec.ts",
+    "test:all": "npm run typecheck && npm run test:unit && npm run build && npm run test:e2e:web && npm run test:e2e:electron"
+  },
+  "dependencies": {
+    "esbuild": "^0.28.2",
+    "jszip": "^3.10.2",
+    "lucide-react": "^1.93.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zustand": "^5.1.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "@types/node": "^22.15.0",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "concurrently": "^10.1.0",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
+    "jsdom": "^26.1.0",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2",
+    "wait-on": "^9.5.1"
+  }
+}
