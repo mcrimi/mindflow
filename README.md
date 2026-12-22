@@ -1,6 +1,6 @@
 <div align="center">
   <br />
-  <img src="assets/icon.png" alt="MindFlow — E-Ink Thinking Studio" width="96" height="96" />
+  <img src="assets/icon-eink.png" alt="MindFlow — E-Ink Thinking Studio" width="96" height="96" />
   <h1>MindFlow</h1>
   <p><em>A subdued, opinionated thinking experience for macOS.</em></p>
   <p>

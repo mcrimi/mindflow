@@ -17,7 +17,7 @@ mac:
   target:
     - dmg
     - zip
-  icon: assets/icon.png
+  icon: assets/icon-eink.png
   identity: null
   darkModeSupport: true
 fileAssociations:
