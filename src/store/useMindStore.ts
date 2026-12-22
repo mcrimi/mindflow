@@ -1,11 +1,19 @@
 import { create } from 'zustand';
-import { DEFAULT_EINK_SETTINGS, createEmptyDocument, createId } from '../model/defaults';
+import {
+  DEFAULT_EINK_SETTINGS,
+  createEmptyDocument,
+  createId,
+  getFontPresetById,
+  getMapPresetById,
+  saveDefaultPresetId,
+} from '../model/defaults';
 import {
   addChildNode,
   addConnection,
   addRootNode,
   addSiblingNode,
   addTag,
+  applyStylePatchByScope,
   applyStyleToSubtree,
   computeTaskProgress,
   cycleTaskStatus,
@@ -13,6 +21,7 @@ import {
   deleteNodes,
   deleteTag,
   detachNodeAsRoot,
+  getDepth,
   getTaskStatus,
   reorderSibling,
   reparentNode,
@@ -25,6 +34,7 @@ import {
   toggleSubtreeTasks,
   toggleTask,
   toggleTaskCompleted,
+  unifyDocumentStyles,
   updateConnection,
   updateNode,
   updateNodes,
@@ -34,20 +44,21 @@ import { createSampleDocument } from '../model/sampleDocument';
 import {
   BranchStyle,
   CanvasBackground,
-  CanvasMode,
   CrossConnection,
-  DrawingStroke,
-  DrawingTool,
   EInkSettings,
   FontPreset,
-  InkTone,
   LayoutMode,
+  MapStylePresetId,
   MapStyleSkin,
   MindDocument,
   MindNode,
   MotionMode,
+  NodeShape,
+  NodeStyle,
+  PendingStyleChange,
   Side,
   SpacingDensity,
+  StyleApplyScope,
   TaskOptions,
   TaskStatus,
   ViewportState,
@@ -111,6 +122,7 @@ export interface MindStoreState {
   updateAvailableCount: number;
   notePopoverNodeId: string | null;
   einkSettingsOpen: boolean;
+  pendingStyleChange: PendingStyleChange | null;
   toasts: ToastItem[];
 
   motionMode: MotionMode;
@@ -121,16 +133,9 @@ export interface MindStoreState {
   einkFlashNonce: number;
   einkGhostNonce: number;
 
-  // Pen & paper freehand drawing state
-  canvasMode: CanvasMode;
-  drawingTool: DrawingTool;
-  drawingTone: InkTone;
-  drawingSize: number;
-  selectedStrokeIds: string[];
-
   // Lifecycle & document mutations
   setDocument: (doc: MindDocument, options?: { filePath?: string | null; resetHistory?: boolean; dirty?: boolean }) => void;
-  newDocument: (title?: string) => void;
+  newDocument: (title?: string, presetId?: MapStylePresetId) => void;
   loadSampleDocument: () => void;
   setFilePath: (filePath: string | null) => void;
   markSaved: (filePath?: string | null) => void;
@@ -165,6 +170,9 @@ export interface MindStoreState {
     options?: { recordHistory?: boolean; replaceStyle?: boolean },
   ) => void;
   applyNodeStyleToChildren: (parentId: string) => void;
+  applyNodeStyleToScope: (nodeId: string, scope: StyleApplyScope) => void;
+  applyPendingStyleToScope: (scope: StyleApplyScope) => void;
+  dismissPendingStyleChange: () => void;
   deleteSelected: (reparentChildren?: boolean) => void;
   deleteNodeIds: (nodeIds: string[], reparentChildren?: boolean) => void;
   reparent: (nodeId: string, newParentId: string, options?: { index?: number; side?: Side }) => void;
@@ -202,7 +210,9 @@ export interface MindStoreState {
   toggleTagFilter: (tagId: string) => void;
   clearTagFilters: () => void;
 
-  // Document settings
+  // Document settings & Style Consistency
+  applyMapPreset: (presetId: MapStylePresetId, options?: { unifyExisting?: boolean }) => void;
+  unifyMapStyles: () => void;
   setTheme: (themeId: string) => void;
   setFontPreset: (fontPreset: FontPreset) => void;
   setMapSkin: (mapSkin: MapStyleSkin) => void;
@@ -213,22 +223,6 @@ export interface MindStoreState {
   setBranchStyle: (branchStyle: BranchStyle) => void;
   setCanvasBackground: (bg: CanvasBackground) => void;
   setDocumentTitle: (title: string, recordHistory?: boolean) => void;
-
-  // Drawing actions
-  setCanvasMode: (mode: CanvasMode) => void;
-  setDrawingTool: (tool: DrawingTool) => void;
-  setDrawingTone: (tone: InkTone) => void;
-  setDrawingSize: (size: number) => void;
-  selectStrokes: (strokeIds: string[]) => void;
-  addStroke: (
-    stroke: Omit<DrawingStroke, 'id' | 'createdAt'> & { id?: string; createdAt?: string },
-    recordHistory?: boolean,
-  ) => string;
-  deleteStrokes: (strokeIds: string[], recordHistory?: boolean) => void;
-  moveStrokes: (strokeIds: string[], dx: number, dy: number, recordHistory?: boolean) => void;
-  recolorStrokes: (strokeIds: string[], tone: InkTone) => void;
-  duplicateStrokes: (strokeIds: string[]) => string[];
-  clearStrokes: () => void;
 
   // E-Ink display settings & refresh
   setEInkSettingsOpen: (open: boolean) => void;
@@ -397,6 +391,52 @@ function dispatchEnsureVisible(nodeId: string): void {
   }
 }
 
+const SHAPE_LABELS: Record<NodeShape, string> = {
+  rectangle: 'Plate',
+  underline: 'Rule',
+  rounded: 'Soft',
+  pill: 'Pill',
+  diamond: 'Frame',
+};
+
+function describeStylePatch(patch: Partial<NodeStyle>, clearedAll = false): string {
+  if (clearedAll) return 'Reset node style';
+  if ('branchColor' in patch) return patch.branchColor ? 'Branch ink' : 'Auto branch ink';
+  if ('fillColor' in patch || 'textColor' in patch) {
+    return patch.fillColor ? 'Node fill' : 'Auto node fill';
+  }
+  if ('shape' in patch) {
+    return patch.shape ? `Shape → ${SHAPE_LABELS[patch.shape]}` : 'Default shape';
+  }
+  if ('fontPreset' in patch) {
+    return patch.fontPreset
+      ? `Font → ${getFontPresetById(patch.fontPreset).name}`
+      : 'Map default font';
+  }
+  if ('fontSize' in patch) {
+    return patch.fontSize ? `Text size ${patch.fontSize}px` : 'Auto text size';
+  }
+  if ('fontWeight' in patch) {
+    return patch.fontWeight ? `Weight → ${patch.fontWeight}` : 'Auto weight';
+  }
+  if ('textAlign' in patch) {
+    return patch.textAlign ? `Align ${patch.textAlign}` : 'Center align';
+  }
+  if ('branchStroke' in patch) {
+    return patch.branchStroke ? `Branch line → ${patch.branchStroke}` : 'Solid branch line';
+  }
+  if ('width' in patch) {
+    return patch.width ? `Width ${patch.width}px` : 'Auto width';
+  }
+  return 'Node style';
+}
+
+const SCOPE_LABELS: Record<StyleApplyScope, string> = {
+  branch: 'branch',
+  'same-level': 'same level',
+  'whole-map': 'whole map',
+};
+
 const initialDoc = createSampleDocument();
 const initialPrefs = loadUserPrefs();
 const initialEInk = loadEInkSettings();
@@ -439,6 +479,7 @@ export const useMindStore = create<MindStoreState>((set, get) => ({
   updateAvailableCount: 0,
   notePopoverNodeId: null,
   einkSettingsOpen: false,
+  pendingStyleChange: null,
   toasts: [],
 
   motionMode: initialPrefs.motionMode,
@@ -447,12 +488,6 @@ export const useMindStore = create<MindStoreState>((set, get) => ({
   einkSettings: initialEInk,
   einkFlashNonce: 0,
   einkGhostNonce: 0,
-
-  canvasMode: 'map',
-  drawingTool: 'fountain',
-  drawingTone: 'ink',
-  drawingSize: 2.6,
-  selectedStrokeIds: [],
 
   setDocument: (doc, options = {}) => {
     const firstRoot = doc.roots[0];
@@ -465,13 +500,13 @@ export const useMindStore = create<MindStoreState>((set, get) => ({
       transactionStartDoc: null,
       selectedNodeIds: firstRoot ? [firstRoot] : [],
       selectedConnectionId: null,
-      selectedStrokeIds: [],
       editingNodeId: null,
       editingInitialTitle: null,
       editingWasNewNode: false,
       editingSelectAll: true,
       connectingFromNodeId: null,
       notePopoverNodeId: null,
+      pendingStyleChange: null,
       activeTagFilterIds: [],
       viewport: doc.viewport ?? { x: 0, y: 0, zoom: 1 },
     });
@@ -479,8 +514,13 @@ export const useMindStore = create<MindStoreState>((set, get) => ({
     pluginRegistry.emit('document:change', doc);
   },
 
-  newDocument: (title = 'Untitled Map') => {
-    const doc = createEmptyDocument(title);
+  newDocument: (title = 'Untitled Map', presetId) => {
+    const doc = createEmptyDocument(title, presetId);
+    if (presetId) {
+      const preset = getMapPresetById(presetId);
+      saveDefaultPresetId(preset.id);
+      get().updateEInkSettings({ editorialAccent: preset.editorialAccent });
+    }
     get().setDocument(doc, { filePath: null, resetHistory: true, dirty: false });
   },
 
@@ -557,6 +597,7 @@ export const useMindStore = create<MindStoreState>((set, get) => ({
       editingNodeId: null,
       editingInitialTitle: null,
       editingWasNewNode: false,
+      pendingStyleChange: null,
       selectedNodeIds: validSelected.length > 0 ? validSelected : prevDoc.roots.slice(0, 1),
     });
     pluginRegistry.emit('document:change', prevDoc);
@@ -579,6 +620,7 @@ export const useMindStore = create<MindStoreState>((set, get) => ({
       editingNodeId: null,
       editingInitialTitle: null,
       editingWasNewNode: false,
+      pendingStyleChange: null,
       selectedNodeIds: validSelected.length > 0 ? validSelected : nextDoc.roots.slice(0, 1),
     });
     pluginRegistry.emit('document:change', nextDoc);
@@ -714,23 +756,66 @@ export const useMindStore = create<MindStoreState>((set, get) => ({
   },
 
   updateNodeById: (nodeId, patch, recordHistory = true) => {
+    const prevDoc = get().document;
     get().mutateDocument((doc) => updateNode(doc, nodeId, patch), {
       recordHistory,
       emitType: 'update',
       affectedNodeId: nodeId,
     });
+    const nextDoc = get().document;
+    if (
+      recordHistory &&
+      nextDoc !== prevDoc &&
+      patch.style !== undefined &&
+      Object.keys(patch.style).length > 0 &&
+      Object.keys(nextDoc.nodes).length > 1 &&
+      nextDoc.nodes[nodeId]
+    ) {
+      set({
+        pendingStyleChange: {
+          id: createId('style'),
+          sourceNodeId: nodeId,
+          sourceDepth: getDepth(nextDoc, nodeId),
+          label: describeStylePatch(patch.style),
+          stylePatch: { ...patch.style },
+        },
+      });
+    }
   },
 
   updateNodesByIds: (nodeIds, patch, options = {}) => {
     if (nodeIds.length === 0) return;
+    const prevDoc = get().document;
+    const recordHistory = options.recordHistory ?? true;
     get().mutateDocument(
       (doc) => updateNodes(doc, nodeIds, patch, { replaceStyle: options.replaceStyle }),
       {
-        recordHistory: options.recordHistory ?? true,
+        recordHistory,
         emitType: 'update',
         affectedNodeId: nodeIds[0],
       },
     );
+    const nextDoc = get().document;
+    const isClearAll = Boolean(options.replaceStyle && patch.style === undefined);
+    const hasStylePatch = Boolean(patch.style && Object.keys(patch.style).length > 0);
+    if (
+      recordHistory &&
+      nextDoc !== prevDoc &&
+      (isClearAll || hasStylePatch) &&
+      Object.keys(nextDoc.nodes).length > 1 &&
+      nextDoc.nodes[nodeIds[0]]
+    ) {
+      set({
+        pendingStyleChange: {
+          id: createId('style'),
+          sourceNodeId: nodeIds[0],
+          sourceDepth: getDepth(nextDoc, nodeIds[0]),
+          label: describeStylePatch(patch.style ?? {}, isClearAll),
+          stylePatch: patch.style ? { ...patch.style } : {},
+          clearedAll: isClearAll,
+        },
+      });
+    }
   },
 
   applyNodeStyleToChildren: (parentId) => {
@@ -741,8 +826,62 @@ export const useMindStore = create<MindStoreState>((set, get) => ({
       emitType: 'update',
       affectedNodeId: parentId,
     });
+    set({ pendingStyleChange: null });
     get().pushToast('Applied style to children', 'success');
   },
+
+  applyNodeStyleToScope: (nodeId, scope) => {
+    const doc = get().document;
+    const node = doc.nodes[nodeId];
+    if (!node) return;
+    const style = node.style;
+    const clearedAll = !style || Object.values(style).every((v) => v === undefined);
+    let affected = 0;
+    get().mutateDocument(
+      (d) => {
+        const res = applyStylePatchByScope(d, nodeId, style ?? {}, scope, { clearedAll });
+        affected = res.affectedCount;
+        return res.doc;
+      },
+      { recordHistory: true, emitType: 'update', affectedNodeId: nodeId },
+    );
+    set({ pendingStyleChange: null });
+    get().triggerEInkRefresh('minor');
+    get().pushToast(
+      clearedAll
+        ? `Unified ${SCOPE_LABELS[scope]} (${affected} nodes)`
+        : `Applied node style to ${SCOPE_LABELS[scope]} (${affected} nodes)`,
+      'success',
+    );
+  },
+
+  applyPendingStyleToScope: (scope) => {
+    const pending = get().pendingStyleChange;
+    if (!pending) return;
+    let affected = 0;
+    get().mutateDocument(
+      (d) => {
+        const res = applyStylePatchByScope(
+          d,
+          pending.sourceNodeId,
+          pending.stylePatch,
+          scope,
+          { clearedAll: pending.clearedAll },
+        );
+        affected = res.affectedCount;
+        return res.doc;
+      },
+      { recordHistory: true, emitType: 'update', affectedNodeId: pending.sourceNodeId },
+    );
+    set({ pendingStyleChange: null });
+    get().triggerEInkRefresh('minor');
+    get().pushToast(
+      `Applied "${pending.label}" to ${SCOPE_LABELS[scope]} (${affected} nodes)`,
+      'success',
+    );
+  },
+
+  dismissPendingStyleChange: () => set({ pendingStyleChange: null }),
 
   deleteSelected: (reparentChildren = false) => {
     const state = get();
@@ -769,6 +908,7 @@ export const useMindStore = create<MindStoreState>((set, get) => ({
       selectedNodeIds: nextSelected,
       editingNodeId: null,
       notePopoverNodeId: null,
+      pendingStyleChange: null,
     });
     pluginRegistry.emit('node:delete', nodeIds, nextDoc);
     pluginRegistry.emit('selection:change', nextSelected, nextDoc);
@@ -1024,6 +1164,48 @@ export const useMindStore = create<MindStoreState>((set, get) => ({
 
   clearTagFilters: () => set({ activeTagFilterIds: [] }),
 
+  applyMapPreset: (presetId, options = {}) => {
+    const preset = getMapPresetById(presetId);
+    const unifyExisting = options.unifyExisting ?? true;
+    saveDefaultPresetId(preset.id);
+    get().mutateDocument((doc) => {
+      const baseDoc = unifyExisting ? unifyDocumentStyles(doc).doc : doc;
+      return {
+        ...baseDoc,
+        themeId: preset.themeId,
+        fontPreset: preset.fontPreset,
+        mapSkin: preset.mapSkin,
+        canvasBackground: preset.canvasBackground,
+        branchStyle: preset.branchStyle,
+        density: preset.density,
+        updatedAt: new Date().toISOString(),
+      };
+    });
+    get().updateEInkSettings({ editorialAccent: preset.editorialAccent });
+    set({ pendingStyleChange: null });
+    get().triggerEInkRefresh('major');
+    get().pushToast(`Applied "${preset.name}" preset`, 'success');
+  },
+
+  unifyMapStyles: () => {
+    let cleared = 0;
+    get().mutateDocument((doc) => {
+      const res = unifyDocumentStyles(doc);
+      cleared = res.clearedCount;
+      return res.doc;
+    });
+    set({ pendingStyleChange: null });
+    if (cleared > 0) {
+      get().triggerEInkRefresh('minor');
+      get().pushToast(
+        `Unified ${cleared} ${cleared === 1 ? 'node' : 'nodes'} to map style`,
+        'success',
+      );
+    } else {
+      get().pushToast('All nodes already match map style', 'info');
+    }
+  },
+
   setTheme: (themeId) => {
     get().mutateDocument((doc) => ({
       ...doc,
@@ -1119,155 +1301,6 @@ export const useMindStore = create<MindStoreState>((set, get) => ({
       }),
       { recordHistory },
     );
-  },
-
-  setCanvasMode: (canvasMode) => {
-    const s = get();
-    if (s.editingNodeId && canvasMode === 'draw') {
-      s.finishEditing();
-    }
-    set({
-      canvasMode,
-      connectingFromNodeId: canvasMode === 'draw' ? null : s.connectingFromNodeId,
-      selectedStrokeIds: canvasMode === 'map' ? [] : s.selectedStrokeIds,
-    });
-  },
-
-  setDrawingTool: (drawingTool) => {
-    const s = get();
-    if (s.editingNodeId) {
-      s.finishEditing();
-    }
-    set({
-      canvasMode: 'draw',
-      drawingTool,
-      selectedStrokeIds: drawingTool === 'lasso' ? s.selectedStrokeIds : [],
-    });
-  },
-
-  setDrawingTone: (drawingTone) => set({ drawingTone }),
-
-  setDrawingSize: (drawingSize) =>
-    set({ drawingSize: Math.max(0.8, Math.min(36, drawingSize)) }),
-
-  selectStrokes: (selectedStrokeIds) => set({ selectedStrokeIds }),
-
-  addStroke: (strokeInput, recordHistory = true) => {
-    const id = strokeInput.id ?? createId('stroke');
-    const createdAt = strokeInput.createdAt ?? new Date().toISOString();
-    const stroke: DrawingStroke = {
-      id,
-      tool: strokeInput.tool,
-      tone: strokeInput.tone,
-      size: strokeInput.size,
-      points: strokeInput.points,
-      createdAt,
-    };
-    get().mutateDocument(
-      (doc) => ({
-        ...doc,
-        strokes: [...(doc.strokes ?? []), stroke],
-        updatedAt: new Date().toISOString(),
-      }),
-      { recordHistory },
-    );
-    return id;
-  },
-
-  deleteStrokes: (strokeIds, recordHistory = true) => {
-    if (strokeIds.length === 0) return;
-    const idSet = new Set(strokeIds);
-    get().mutateDocument(
-      (doc) => {
-        const existing = doc.strokes ?? [];
-        const next = existing.filter((st) => !idSet.has(st.id));
-        if (next.length === existing.length) return doc;
-        return {
-          ...doc,
-          strokes: next,
-          updatedAt: new Date().toISOString(),
-        };
-      },
-      { recordHistory },
-    );
-    set((s) => ({
-      selectedStrokeIds: s.selectedStrokeIds.filter((id) => !idSet.has(id)),
-    }));
-  },
-
-  moveStrokes: (strokeIds, dx, dy, recordHistory = true) => {
-    if (strokeIds.length === 0 || (dx === 0 && dy === 0)) return;
-    const idSet = new Set(strokeIds);
-    get().mutateDocument(
-      (doc) => ({
-        ...doc,
-        strokes: (doc.strokes ?? []).map((st) =>
-          idSet.has(st.id)
-            ? {
-                ...st,
-                points: st.points.map((pt) => ({ ...pt, x: pt.x + dx, y: pt.y + dy })),
-              }
-            : st,
-        ),
-        updatedAt: new Date().toISOString(),
-      }),
-      { recordHistory },
-    );
-  },
-
-  recolorStrokes: (strokeIds, tone) => {
-    if (strokeIds.length === 0) return;
-    const idSet = new Set(strokeIds);
-    get().mutateDocument((doc) => ({
-      ...doc,
-      strokes: (doc.strokes ?? []).map((st) =>
-        idSet.has(st.id) ? { ...st, tone } : st,
-      ),
-      updatedAt: new Date().toISOString(),
-    }));
-  },
-
-  duplicateStrokes: (strokeIds) => {
-    if (strokeIds.length === 0) return [];
-    const idSet = new Set(strokeIds);
-    const createdIds: string[] = [];
-    const now = new Date().toISOString();
-    get().mutateDocument((doc) => {
-      const clones: DrawingStroke[] = [];
-      for (const st of doc.strokes ?? []) {
-        if (!idSet.has(st.id)) continue;
-        const newId = createId('stroke');
-        createdIds.push(newId);
-        clones.push({
-          ...st,
-          id: newId,
-          createdAt: now,
-          points: st.points.map((pt) => ({ ...pt, x: pt.x + 22, y: pt.y + 22 })),
-        });
-      }
-      if (clones.length === 0) return doc;
-      return {
-        ...doc,
-        strokes: [...(doc.strokes ?? []), ...clones],
-        updatedAt: now,
-      };
-    });
-    if (createdIds.length > 0) {
-      set({ selectedStrokeIds: createdIds });
-    }
-    return createdIds;
-  },
-
-  clearStrokes: () => {
-    const existing = get().document.strokes ?? [];
-    if (existing.length === 0) return;
-    get().mutateDocument((doc) => ({
-      ...doc,
-      strokes: [],
-      updatedAt: new Date().toISOString(),
-    }));
-    set({ selectedStrokeIds: [] });
-    get().triggerEInkRefresh('minor');
   },
 
   setEInkSettingsOpen: (einkSettingsOpen) => set({ einkSettingsOpen }),
@@ -1603,12 +1636,12 @@ export const useMindStore = create<MindStoreState>((set, get) => ({
     const id =
       fixedId ?? `toast_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
     set((s) => ({
-      toasts: [...s.toasts.filter((t) => t.id !== id).slice(-3), { id, message, tone }],
+      toasts: [...s.toasts.filter((t) => t.id !== id).slice(-1), { id, message, tone }],
     }));
     if (!fixedId) {
       setTimeout(() => {
         get().dismissToast(id);
-      }, 3200);
+      }, 2800);
     }
   },
 

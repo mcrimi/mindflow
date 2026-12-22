@@ -403,4 +403,64 @@ describe('model/graph', () => {
     expect(cascaded.nodes[child.nodeId].style?.fillColor).toBe('#064E3B');
     expect(cascaded.nodes[sib.nodeId].style?.shape).toBe('diamond');
   });
+
+  it('propagates styles across branch, same-level, and whole-map scopes and unifies all node overrides cleanly', async () => {
+    const {
+      applyStylePatchByScope,
+      countCustomStyledNodes,
+      getNodeIdsByScope,
+      unifyDocumentStyles,
+    } = await import('../../src/model/graph');
+
+    let doc = createEmptyDocument('Consistent Root');
+    const rootId = doc.roots[0];
+    const b1 = addChildNode(doc, rootId, { title: 'Branch 1', side: 'right' });
+    const b2 = addChildNode(b1.doc, rootId, { title: 'Branch 2', side: 'left' });
+    const c1 = addChildNode(b2.doc, b1.nodeId, { title: 'Child 1A' });
+    const c2 = addChildNode(c1.doc, b2.nodeId, { title: 'Child 2A' });
+    doc = c2.doc;
+
+    // Built-in E-Ink themes use unified primary ink across sibling branches
+    expect(getBranchColor(doc, b1.nodeId, BUILTIN_THEMES[0])).toBe(
+      getBranchColor(doc, b2.nodeId, BUILTIN_THEMES[0]),
+    );
+    expect(countCustomStyledNodes(doc)).toBe(0);
+
+    // Scope IDs resolve accurately
+    expect(getNodeIdsByScope(doc, b1.nodeId, 'branch').sort()).toEqual([b1.nodeId, c1.nodeId].sort());
+    expect(getNodeIdsByScope(doc, b1.nodeId, 'same-level').sort()).toEqual(
+      [b1.nodeId, b2.nodeId].sort(),
+    );
+    expect(getNodeIdsByScope(doc, b1.nodeId, 'whole-map')).toHaveLength(5);
+
+    // Apply branch ink across same-level siblings only
+    const levelStyled = applyStylePatchByScope(
+      doc,
+      b1.nodeId,
+      { branchColor: '#B22820' },
+      'same-level',
+    );
+    expect(levelStyled.affectedCount).toBe(2);
+    expect(levelStyled.doc.nodes[b1.nodeId].style?.branchColor).toBe('#B22820');
+    expect(levelStyled.doc.nodes[b2.nodeId].style?.branchColor).toBe('#B22820');
+    expect(levelStyled.doc.nodes[rootId].style?.branchColor).toBeUndefined();
+
+    // Apply font across whole map syncs document.fontPreset and clears per-node font overrides
+    const mapFont = applyStylePatchByScope(
+      levelStyled.doc,
+      c1.nodeId,
+      { fontPreset: 'garamond' },
+      'whole-map',
+    );
+    expect(mapFont.doc.fontPreset).toBe('garamond');
+    expect(
+      Object.values(mapFont.doc.nodes).every((n) => n.style?.fontPreset === undefined),
+    ).toBe(true);
+
+    // Unify all nodes clears every stray node style override cleanly
+    expect(countCustomStyledNodes(mapFont.doc)).toBe(2);
+    const unified = unifyDocumentStyles(mapFont.doc);
+    expect(unified.clearedCount).toBe(2);
+    expect(countCustomStyledNodes(unified.doc)).toBe(0);
+  });
 });

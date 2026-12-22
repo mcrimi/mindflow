@@ -53,7 +53,7 @@ export const InspectorPanel: React.FC = () => {
             data-testid="inspector-tab-document"
             onClick={() => setTab('document')}
           >
-            Map & Plugins
+            Map
           </button>
         </div>
       </div>

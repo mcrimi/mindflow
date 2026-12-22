@@ -17,7 +17,7 @@ import {
 import { getThemeById } from '../../model/defaults';
 import { applyDropTargetToDocument, getSubtreeIds } from '../../model/graph';
 import { computeBranchPath } from '../../layout/geometry';
-import { DrawingStroke, MindNode, NodeShape, Side, ViewportState } from '../../model/types';
+import { MindNode, NodeShape, Side, ViewportState } from '../../model/types';
 import { pluginRegistry } from '../../plugins/registry';
 import { useMindStore } from '../../store/useMindStore';
 import { parseImportedTextOrBuffer } from '../../utils/fileActions';
@@ -27,11 +27,10 @@ import { BranchLayer, PreviewBranchSpec } from './BranchLayer';
 import { CanvasControls } from './CanvasControls';
 import { ConnectionLayer } from './ConnectionLayer';
 import { ContextMenu, ContextMenuTarget } from './ContextMenu';
-import { DrawingInteractionOverlay, DrawingStrokesSvg } from './DrawingLayer';
-import { DrawingToolbar } from './DrawingToolbar';
 import { Minimap } from './Minimap';
 import { FloatingToolbarBox, NodeFloatingToolbar } from './NodeFloatingToolbar';
 import { NodeItem } from './NodeItem';
+import { StyleScopeBar } from './StyleScopeBar';
 
 interface CanvasHudOverlaysProps {
   containerRef: React.RefObject<HTMLDivElement | null>;
@@ -248,9 +247,6 @@ export const MindCanvas: React.FC = () => {
 
   const doc = useMindStore((s) => s.document);
   const motionMode = useMindStore((s) => s.motionMode);
-  const canvasMode = useMindStore((s) => s.canvasMode);
-  const drawingTool = useMindStore((s) => s.drawingTool);
-  const selectedStrokeIds = useMindStore((s) => s.selectedStrokeIds);
   const einkSettings = useMindStore((s) => s.einkSettings);
   const einkGhostNonce = useMindStore((s) => s.einkGhostNonce);
   const selectedNodeIds = useMindStore((s) => s.selectedNodeIds);
@@ -264,10 +260,6 @@ export const MindCanvas: React.FC = () => {
   const minimapOpen = useMindStore((s) => s.minimapOpen);
   const notePopoverNodeId = useMindStore((s) => s.notePopoverNodeId);
 
-  const [activeStroke, setActiveStroke] = useState<DrawingStroke | null>(null);
-  const [lassoPolygon, setLassoPolygon] = useState<{ x: number; y: number }[] | null>(null);
-  const [erasingStrokeIds, setErasingStrokeIds] = useState<Set<string>>(() => new Set());
-  const [lassoDragOffset, setLassoDragOffset] = useState<{ dx: number; dy: number } | null>(null);
   const [ghostSnapshot, setGhostSnapshot] = useState<{
     branchPaths: string[];
     nodeBoxes: { x: number; y: number; w: number; h: number }[];
@@ -1544,7 +1536,6 @@ export const MindCanvas: React.FC = () => {
   }, [einkSettings.ghosting, einkGhostNonce, renderLayout, doc.branchStyle]);
 
   const canShowSelectionOverlays =
-    canvasMode === 'map' &&
     !editingNodeId &&
     !activeDrag &&
     !branchDrag &&
@@ -1598,8 +1589,6 @@ export const MindCanvas: React.FC = () => {
     isPanning ? 'is-panning' : '',
     spacePressed && !isPanning ? 'is-space-pan' : '',
     connectingFromNodeId ? 'is-connecting' : '',
-    canvasMode === 'draw' && !spacePressed ? 'is-draw-mode' : '',
-    canvasMode === 'draw' && drawingTool === 'eraser' && !spacePressed ? 'is-eraser-mode' : '',
   ]
     .filter(Boolean)
     .join(' ');
@@ -1609,13 +1598,11 @@ export const MindCanvas: React.FC = () => {
       ref={containerRef}
       data-testid="mind-canvas"
       data-bg={doc.canvasBackground}
-      data-canvas-mode={canvasMode}
       className={viewportClassNames}
       onMouseDown={handleCanvasMouseDown}
-      onDoubleClick={canvasMode === 'map' ? handleCanvasDoubleClick : undefined}
+      onDoubleClick={handleCanvasDoubleClick}
       onContextMenu={(e) => {
         e.preventDefault();
-        if (canvasMode === 'draw') return;
         setContextMenu({
           type: 'canvas',
           worldPoint: clientToWorld(e.clientX, e.clientY),
@@ -1743,7 +1730,7 @@ export const MindCanvas: React.FC = () => {
               node={node}
               ln={ln}
               layoutMode={doc.defaultLayout}
-              isSelected={canvasMode === 'map' && selectedSet.has(ln.id)}
+              isSelected={selectedSet.has(ln.id)}
               isSingleSelected={singleSelectedId === ln.id}
               isEditing={editingNodeId === ln.id}
               editingSelectAll={editingSelectAll}
@@ -1774,18 +1761,6 @@ export const MindCanvas: React.FC = () => {
             />
           );
         })}
-
-        {/* World-space Freehand Pen & Paper Ink Layer */}
-        <DrawingStrokesSvg
-          strokes={doc.strokes ?? []}
-          activeStroke={activeStroke}
-          lassoPolygon={lassoPolygon}
-          selectedStrokeIds={selectedStrokeIds}
-          erasingStrokeIds={erasingStrokeIds}
-          dragOffset={lassoDragOffset}
-          theme={theme}
-          einkSettings={einkSettings}
-        />
 
         {branchDrag && (
           <div
@@ -1830,23 +1805,8 @@ export const MindCanvas: React.FC = () => {
         )}
       </div>
 
-      {/* Interactive pointer capture overlay when in Draw mode */}
-      <DrawingInteractionOverlay
-        active={canvasMode === 'draw' && !spacePressed}
-        containerRef={containerRef}
-        containerSize={containerSize}
-        clientToWorld={clientToWorld}
-        getZoom={getZoom}
-        theme={theme}
-        einkSettings={einkSettings}
-        onActiveStrokeChange={setActiveStroke}
-        onLassoPolygonChange={setLassoPolygon}
-        onErasingIdsChange={setErasingStrokeIds}
-        onDragOffsetChange={setLassoDragOffset}
-      />
-
-      {/* reMarkable-style docked vertical Pen Rail */}
-      <DrawingToolbar />
+      {/* Contextual Style Scope Propagation Bar */}
+      <StyleScopeBar />
 
       <CanvasHudOverlays
         containerRef={containerRef}

@@ -91,4 +91,53 @@ describe('store & clipboard', () => {
     useMindStore.getState().setSearchQuery('E2E');
     expect(useMindStore.getState().searchMatchIds).toEqual([e2eId]);
   });
+
+  it('tracks pending style edits, propagates across whole map with 1-step undo, and persists Map Presets for new maps', () => {
+    const store = useMindStore.getState();
+    const rootId = store.document.roots[0];
+    const a = store.addChild(rootId, { title: 'Branch A' });
+    const b = store.addChild(rootId, { title: 'Branch B' });
+
+    // Editing a node style populates pendingStyleChange
+    useMindStore.getState().updateNodeById(a, { style: { branchColor: '#B22820' } });
+    const pending = useMindStore.getState().pendingStyleChange;
+    expect(pending).not.toBeNull();
+    expect(pending?.sourceNodeId).toBe(a);
+    expect(pending?.label).toBe('Branch ink');
+
+    // Propagate to Whole Map in 1 click
+    useMindStore.getState().applyPendingStyleToScope('whole-map');
+    expect(useMindStore.getState().pendingStyleChange).toBeNull();
+    expect(useMindStore.getState().document.nodes[rootId].style?.branchColor).toBe('#B22820');
+    expect(useMindStore.getState().document.nodes[a].style?.branchColor).toBe('#B22820');
+    expect(useMindStore.getState().document.nodes[b].style?.branchColor).toBe('#B22820');
+
+    // Single undo reverts the whole-map propagation cleanly
+    useMindStore.getState().undo();
+    expect(useMindStore.getState().document.nodes[b].style?.branchColor).toBeUndefined();
+    expect(useMindStore.getState().document.nodes[a].style?.branchColor).toBe('#B22820');
+
+    // Unify All Nodes clears stray custom overrides
+    useMindStore.getState().unifyMapStyles();
+    expect(useMindStore.getState().document.nodes[a].style).toBeUndefined();
+
+    // Applying a Map Preset applies cohesive settings and persists for New Maps
+    useMindStore.getState().applyMapPreset('architect-mono');
+    const styledDoc = useMindStore.getState().document;
+    expect(styledDoc.themeId).toBe('eink-grey');
+    expect(styledDoc.fontPreset).toBe('ibm-mono');
+    expect(styledDoc.mapSkin).toBe('wireframe');
+    expect(styledDoc.canvasBackground).toBe('grid');
+    expect(styledDoc.branchStyle).toBe('orthogonal');
+
+    useMindStore.getState().newDocument('Fresh Consistent Map');
+    const freshDoc = useMindStore.getState().document;
+    expect(freshDoc.themeId).toBe('eink-grey');
+    expect(freshDoc.fontPreset).toBe('ibm-mono');
+    expect(freshDoc.mapSkin).toBe('wireframe');
+    expect(freshDoc.canvasBackground).toBe('grid');
+
+    // Reset persisted preset back to editorial-plates for clean isolation
+    useMindStore.getState().applyMapPreset('editorial-plates');
+  });
 });

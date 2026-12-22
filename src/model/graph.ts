@@ -6,6 +6,7 @@ import {
   NodeStyle,
   NodeTask,
   Side,
+  StyleApplyScope,
   TaskProgress,
   TaskStatus,
   ThemeDefinition,
@@ -199,6 +200,117 @@ export function extractInheritableParentStyle(parent: MindNode): NodeStyle | und
   return hasAny ? inherited : undefined;
 }
 
+export function cleanNodeStyle(style?: NodeStyle): NodeStyle | undefined {
+  if (!style) return undefined;
+  const cleaned: NodeStyle = {};
+  let hasAny = false;
+  for (const [k, v] of Object.entries(style)) {
+    if (v !== undefined) {
+      (cleaned as Record<string, unknown>)[k] = v;
+      hasAny = true;
+    }
+  }
+  return hasAny ? cleaned : undefined;
+}
+
+export function hasCustomNodeStyle(node: MindNode): boolean {
+  if (!node.style) return false;
+  return Object.values(node.style).some((v) => v !== undefined);
+}
+
+export function countCustomStyledNodes(doc: MindDocument): number {
+  let count = 0;
+  for (const node of Object.values(doc.nodes)) {
+    if (hasCustomNodeStyle(node)) count += 1;
+  }
+  return count;
+}
+
+export function getNodeIdsByScope(
+  doc: MindDocument,
+  sourceNodeId: string,
+  scope: StyleApplyScope,
+): string[] {
+  if (!doc.nodes[sourceNodeId]) return [];
+  if (scope === 'whole-map') {
+    return Object.keys(doc.nodes);
+  }
+  if (scope === 'branch') {
+    return getSubtreeIds(doc, sourceNodeId);
+  }
+  const sourceDepth = getDepth(doc, sourceNodeId);
+  return Object.keys(doc.nodes).filter((id) => getDepth(doc, id) === sourceDepth);
+}
+
+export function unifyDocumentStyles(doc: MindDocument): {
+  doc: MindDocument;
+  clearedCount: number;
+} {
+  let clearedCount = 0;
+  const now = new Date().toISOString();
+  const nextNodes: Record<string, MindNode> = { ...doc.nodes };
+  for (const [id, node] of Object.entries(doc.nodes)) {
+    if (hasCustomNodeStyle(node)) {
+      clearedCount += 1;
+      nextNodes[id] = {
+        ...node,
+        style: undefined,
+        updatedAt: now,
+      };
+    }
+  }
+  if (clearedCount === 0) return { doc, clearedCount: 0 };
+  return {
+    doc: touchDoc(doc, nextNodes),
+    clearedCount,
+  };
+}
+
+export function applyStylePatchByScope(
+  doc: MindDocument,
+  sourceNodeId: string,
+  stylePatch: Partial<NodeStyle>,
+  scope: StyleApplyScope,
+  options: { clearedAll?: boolean } = {},
+): { doc: MindDocument; affectedCount: number } {
+  const targetIds = getNodeIdsByScope(doc, sourceNodeId, scope);
+  if (targetIds.length === 0) return { doc, affectedCount: 0 };
+
+  if (options.clearedAll) {
+    if (scope === 'whole-map') {
+      const res = unifyDocumentStyles(doc);
+      return { doc: res.doc, affectedCount: targetIds.length };
+    }
+    return {
+      doc: updateNodes(doc, targetIds, { style: undefined }, { replaceStyle: true }),
+      affectedCount: targetIds.length,
+    };
+  }
+
+  const patchCopy: Partial<NodeStyle> = { ...stylePatch };
+  const docExtra: Partial<MindDocument> = {};
+
+  if (scope === 'whole-map') {
+    if ('fontPreset' in patchCopy && patchCopy.fontPreset) {
+      docExtra.fontPreset = patchCopy.fontPreset;
+      patchCopy.fontPreset = undefined;
+    }
+    if (patchCopy.shape === 'underline' && getDepth(doc, sourceNodeId) > 0) {
+      docExtra.mapSkin = 'underline';
+      patchCopy.shape = undefined;
+    } else if (patchCopy.shape === 'rectangle') {
+      docExtra.mapSkin = 'cards';
+      patchCopy.shape = undefined;
+    }
+  }
+
+  let nextDoc = updateNodes(doc, targetIds, { style: patchCopy });
+  if (Object.keys(docExtra).length > 0) {
+    nextDoc = touchDoc(nextDoc, nextDoc.nodes, docExtra);
+  }
+  return { doc: nextDoc, affectedCount: targetIds.length };
+}
+
 export function applyStyleToSubtree(doc: MindDocument, parentId: string): MindDocument {
   const parent = doc.nodes[parentId];
   if (!parent) return doc;
@@ -331,7 +443,10 @@ export function updateNode(
   const nextNode: MindNode = {
     ...existing,
     ...patch,
-    style: patch.style !== undefined ? { ...existing.style, ...patch.style } : existing.style,
+    style:
+      patch.style !== undefined
+        ? cleanNodeStyle({ ...existing.style, ...patch.style })
+        : existing.style,
     updatedAt: new Date().toISOString(),
   };
   return touchDoc(doc, { ...doc.nodes, [nodeId]: nextNode });
@@ -350,9 +465,9 @@ export function updateNodes(
   for (const id of uniqueIds) {
     const existing = nextNodes[id];
     const nextStyle = options.replaceStyle
-      ? patch.style
+      ? cleanNodeStyle(patch.style)
       : patch.style !== undefined
-        ? { ...existing.style, ...patch.style }
+        ? cleanNodeStyle({ ...existing.style, ...patch.style })
         : existing.style;
     nextNodes[id] = {
       ...existing,

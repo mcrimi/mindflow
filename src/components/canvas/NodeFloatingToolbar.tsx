@@ -37,11 +37,11 @@ interface NodeFloatingToolbarProps {
 }
 
 const SHAPE_OPTIONS: { id: NodeShape; label: string }[] = [
-  { id: 'rounded', label: 'Rounded' },
+  { id: 'rectangle', label: 'Plate' },
+  { id: 'underline', label: 'Rule' },
+  { id: 'rounded', label: 'Soft' },
   { id: 'pill', label: 'Pill' },
-  { id: 'underline', label: 'Line' },
-  { id: 'rectangle', label: 'Box' },
-  { id: 'diamond', label: 'Gem' },
+  { id: 'diamond', label: 'Frame' },
 ];
 
 export const NodeFloatingToolbar: React.FC<NodeFloatingToolbarProps> = ({

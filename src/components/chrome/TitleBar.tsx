@@ -7,21 +7,17 @@ import {
   FilePlus2,
   FolderOpen,
   ListPlus,
-  Moon,
-  Network,
   PanelLeft,
   PanelRight,
-  PenTool,
-  RefreshCw,
   Save,
   Search,
-  Sun,
+  Sparkles,
   Tag,
   Upload,
 } from 'lucide-react';
 import { usePluginSnapshot } from '../../hooks/usePluginSnapshot';
 import { getDesktopBridge } from '../../io/platform';
-import { getThemeById } from '../../model/defaults';
+import { MAP_STYLE_PRESETS } from '../../model/defaults';
 import { useMindStore } from '../../store/useMindStore';
 import {
   exportMapAction,
@@ -42,7 +38,6 @@ export const TitleBar: React.FC = () => {
   const leftSidebarOpen = useMindStore((s) => s.leftSidebarOpen);
   const rightInspectorOpen = useMindStore((s) => s.rightInspectorOpen);
   const einkSettingsOpen = useMindStore((s) => s.einkSettingsOpen);
-  const canvasMode = useMindStore((s) => s.canvasMode);
   const focusMode = useMindStore((s) => s.focusMode);
   const activeTagFilterIds = useMindStore((s) => s.activeTagFilterIds);
   const updateAvailableCount = useMindStore((s) => s.updateAvailableCount);
@@ -50,15 +45,12 @@ export const TitleBar: React.FC = () => {
   const toggleLeftSidebar = useMindStore((s) => s.toggleLeftSidebar);
   const toggleRightInspector = useMindStore((s) => s.toggleRightInspector);
   const setEInkSettingsOpen = useMindStore((s) => s.setEInkSettingsOpen);
-  const setCanvasMode = useMindStore((s) => s.setCanvasMode);
   const toggleFocusMode = useMindStore((s) => s.toggleFocusMode);
   const clearTagFilters = useMindStore((s) => s.clearTagFilters);
   const setDocumentTitle = useMindStore((s) => s.setDocumentTitle);
   const beginTransaction = useMindStore((s) => s.beginTransaction);
   const commitTransaction = useMindStore((s) => s.commitTransaction);
   const discardTransaction = useMindStore((s) => s.discardTransaction);
-  const setTheme = useMindStore((s) => s.setTheme);
-  const triggerEInkRefresh = useMindStore((s) => s.triggerEInkRefresh);
   const setCommandPaletteOpen = useMindStore((s) => s.setCommandPaletteOpen);
   const setQuickEntryOpen = useMindStore((s) => s.setQuickEntryOpen);
   const setUpdateModalOpen = useMindStore((s) => s.setUpdateModalOpen);
@@ -87,11 +79,6 @@ export const TitleBar: React.FC = () => {
 
   const bridge = getDesktopBridge();
   const isMac = bridge?.platform === 'darwin';
-  const theme = getThemeById(doc.themeId, pluginSnap.themes);
-
-  const toggleDarkLight = () => {
-    setTheme(theme.mode === 'dark' ? 'eink-warm' : 'eink-night');
-  };
 
   return (
     <header className={`mf-titlebar ${isMac ? 'is-mac' : ''}`}>
@@ -123,11 +110,12 @@ export const TitleBar: React.FC = () => {
             <div
               className="mf-dropdown"
               data-testid="file-menu-dropdown"
-              style={{ top: 32, left: 0, width: 250 }}
+              style={{ top: 32, left: 0, width: 256 }}
             >
               <button
                 type="button"
                 className="mf-menu-item"
+                data-testid="menu-new-map-btn"
                 onClick={() => {
                   newDocument();
                   setFileMenuOpen(false);
@@ -138,6 +126,37 @@ export const TitleBar: React.FC = () => {
                 </span>
                 <kbd className="kbd">⌘N</kbd>
               </button>
+
+              <div
+                style={{
+                  padding: '5px 11px 2px',
+                  fontSize: 10,
+                  fontWeight: 600,
+                  color: 'var(--ink-2)',
+                  letterSpacing: '0.09em',
+                  textTransform: 'uppercase',
+                }}
+              >
+                Start Consistent From Preset
+              </div>
+              {MAP_STYLE_PRESETS.map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  className="mf-menu-item"
+                  data-testid={`menu-new-preset-${preset.id}`}
+                  onClick={() => {
+                    newDocument('Untitled Map', preset.id);
+                    setFileMenuOpen(false);
+                  }}
+                >
+                  <span style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+                    <Sparkles size={12} /> {preset.name}
+                  </span>
+                </button>
+              ))}
+
+              <div className="mf-menu-sep" />
               <button
                 type="button"
                 className="mf-menu-item"
@@ -413,45 +432,22 @@ export const TitleBar: React.FC = () => {
         </div>
       </div>
 
-      {/* Center: Mode Switcher [ Map | Draw ] + Quick Command Palette */}
+      {/* Center: Calm Command Palette Search Trigger */}
       <div className="mf-titlebar-center">
-        <div className="mf-mode-switch mf-no-drag" role="group" aria-label="Workspace mode">
-          <button
-            type="button"
-            className={`mf-mode-btn ${canvasMode === 'map' ? 'is-active' : ''}`}
-            data-testid="mode-map-btn"
-            title="Mind Map Mode (V)"
-            onClick={() => setCanvasMode('map')}
-          >
-            <Network size={12.5} strokeWidth={1.8} />
-            <span>Map</span>
-          </button>
-          <button
-            type="button"
-            className={`mf-mode-btn ${canvasMode === 'draw' ? 'is-active' : ''}`}
-            data-testid="mode-draw-btn"
-            title="Freehand Ink Mode (D)"
-            onClick={() => setCanvasMode('draw')}
-          >
-            <PenTool size={12.5} strokeWidth={1.8} />
-            <span>Draw</span>
-          </button>
-        </div>
-
         <button
           type="button"
           className="mf-cmd-trigger mf-no-drag"
           data-testid="command-palette-trigger"
-          title="Command Palette (⌘K)"
+          title="Search nodes or run any command (⌘K)"
           onClick={() => setCommandPaletteOpen(true)}
         >
           <Search size={12} />
-          <span className="mf-cmd-trigger-label">Commands</span>
+          <span className="mf-cmd-trigger-label">Search or run command…</span>
           <kbd className="kbd">⌘K</kbd>
         </button>
       </div>
 
-      {/* Right: Tag Filter, Quick Entry, Focus, Paper Toggle, Aa E-Ink Settings, Refresh, Inspector */}
+      {/* Right: Streamlined 4-Control Cluster */}
       <div className="mf-titlebar-right">
         {activeTagFilterIds.length > 0 && (
           <button
@@ -502,36 +498,15 @@ export const TitleBar: React.FC = () => {
 
         <button
           type="button"
-          className="mf-icon-btn mf-no-drag"
-          title={theme.mode === 'dark' ? 'Switch to Warm E-Ink Paper' : 'Switch to Night E-Ink'}
-          aria-label="Toggle Warm/Night Paper"
-          data-testid="theme-quick-toggle"
-          onClick={toggleDarkLight}
-        >
-          {theme.mode === 'dark' ? <Sun size={14.5} strokeWidth={1.7} /> : <Moon size={14.5} strokeWidth={1.7} />}
-        </button>
-
-        <button
-          type="button"
           className={`mf-aa-btn mf-no-drag ${einkSettingsOpen ? 'is-active' : ''}`}
-          title="E-Ink Paper & Typography Settings"
-          aria-label="E-Ink Display Settings"
+          title="Map Style Presets, Paper & E-Ink Settings"
+          aria-label="Map Style and E-Ink Settings"
           aria-expanded={einkSettingsOpen}
           data-testid="eink-aa-btn"
           onClick={() => setEInkSettingsOpen(!einkSettingsOpen)}
         >
-          Aa
-        </button>
-
-        <button
-          type="button"
-          className="mf-icon-btn is-bordered mf-no-drag"
-          title="E-Ink Full Screen Refresh"
-          aria-label="E-Ink Refresh"
-          data-testid="eink-refresh-btn"
-          onClick={() => triggerEInkRefresh('manual')}
-        >
-          <RefreshCw size={13} strokeWidth={1.75} />
+          <span>Aa</span>
+          <span className="mf-aa-sub">Style</span>
         </button>
 
         <button

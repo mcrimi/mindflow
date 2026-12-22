@@ -1,8 +1,7 @@
-import { getStrokeRenderData, getStrokesBounds } from '../drawing/inkEngine';
 import { computeLayout } from '../layout/engine';
 import { computeBranchPath, computeConnectionPath } from '../layout/geometry';
 import { measureNode } from '../layout/measure';
-import { getFontPresetById, resolveInkToneColor } from '../model/defaults';
+import { getFontPresetById } from '../model/defaults';
 import { computeTaskProgress } from '../model/graph';
 import { MindDocument, ThemeDefinition } from '../model/types';
 import { getContrastInk } from '../utils/colorContrast';
@@ -18,27 +17,12 @@ function escapeXml(value: string): string {
 export function exportToSvg(doc: MindDocument, theme: ThemeDefinition): string {
   const layout = computeLayout(doc, theme);
   const fontPreset = getFontPresetById(doc.fontPreset);
-  const strokes = doc.strokes ?? [];
-  const strokesBounds = getStrokesBounds(strokes);
-
-  const rawMinX = strokesBounds
-    ? Math.min(layout.bounds.minX, strokesBounds.minX)
-    : layout.bounds.minX;
-  const rawMinY = strokesBounds
-    ? Math.min(layout.bounds.minY, strokesBounds.minY)
-    : layout.bounds.minY;
-  const rawMaxX = strokesBounds
-    ? Math.max(layout.bounds.maxX, strokesBounds.maxX)
-    : layout.bounds.maxX;
-  const rawMaxY = strokesBounds
-    ? Math.max(layout.bounds.maxY, strokesBounds.maxY)
-    : layout.bounds.maxY;
 
   const pad = 64;
-  const minX = Math.floor(rawMinX - pad);
-  const minY = Math.floor(rawMinY - pad);
-  const width = Math.ceil(rawMaxX - rawMinX + pad * 2);
-  const height = Math.ceil(rawMaxY - rawMinY + pad * 2);
+  const minX = Math.floor(layout.bounds.minX - pad);
+  const minY = Math.floor(layout.bounds.minY - pad);
+  const width = Math.ceil(layout.bounds.width + pad * 2);
+  const height = Math.ceil(layout.bounds.height + pad * 2);
 
   const branchParts: string[] = [];
   for (const branch of layout.branches) {
@@ -213,48 +197,6 @@ export function exportToSvg(doc: MindDocument, theme: ThemeDefinition): string {
     });
   }
 
-  // Render freehand pen & paper ink strokes
-  const drawingParts: string[] = [];
-  const orderedStrokes = [
-    ...strokes.filter((s) => s.tool === 'highlighter'),
-    ...strokes.filter((s) => s.tool !== 'highlighter'),
-  ];
-  for (const stroke of orderedStrokes) {
-    const geom = getStrokeRenderData(stroke);
-    if (!geom.d) continue;
-    const color = resolveInkToneColor(stroke.tone, theme, true);
-    if (geom.kind === 'fill') {
-      drawingParts.push(
-        `<path d="${geom.d}" fill="${color}" opacity="${geom.opacity.toFixed(2)}" />`,
-      );
-    } else if (geom.kind === 'pencil') {
-      drawingParts.push(
-        `<path d="${geom.d}" fill="none" stroke="${color}" stroke-width="${geom.strokeWidth.toFixed(2)}" stroke-linecap="round" stroke-linejoin="round" opacity="${geom.opacity.toFixed(2)}" />`,
-      );
-      if (geom.secondaryD) {
-        drawingParts.push(
-          `<path d="${geom.secondaryD}" fill="none" stroke="${color}" stroke-width="${Math.max(0.7, geom.strokeWidth * 0.55).toFixed(2)}" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="1.5 2.4" opacity="${(geom.opacity * 0.52).toFixed(2)}" />`,
-        );
-      }
-    } else if (geom.kind === 'shape') {
-      drawingParts.push(
-        `<path d="${geom.d}" fill="none" stroke="${color}" stroke-width="${geom.strokeWidth.toFixed(2)}" stroke-linecap="${geom.lineCap ?? 'round'}" stroke-linejoin="${geom.lineJoin ?? 'round'}" opacity="${geom.opacity.toFixed(2)}" />`,
-      );
-      if (geom.secondaryD) {
-        drawingParts.push(
-          `<path d="${geom.secondaryD}" fill="none" stroke="${color}" stroke-width="${geom.strokeWidth.toFixed(2)}" stroke-linecap="round" stroke-linejoin="round" opacity="${geom.opacity.toFixed(2)}" />`,
-        );
-      }
-    } else {
-      const blendAttr = geom.isHighlighter
-        ? ` style="mix-blend-mode:${theme.mode === 'dark' ? 'screen' : 'multiply'}"`
-        : '';
-      drawingParts.push(
-        `<path d="${geom.d}" fill="none" stroke="${color}" stroke-width="${geom.strokeWidth.toFixed(2)}" stroke-linecap="${geom.lineCap ?? 'round'}" stroke-linejoin="${geom.lineJoin ?? 'round'}" opacity="${geom.opacity.toFixed(2)}"${blendAttr} />`,
-      );
-    }
-  }
-
   let surfaceDef = '';
   let surfaceOverlay = '';
   if (doc.canvasBackground === 'dots') {
@@ -279,7 +221,6 @@ export function exportToSvg(doc: MindDocument, theme: ThemeDefinition): string {
     `  <g class="branches">\n    ${branchParts.join('\n    ')}\n  </g>`,
     `  <g class="connections">\n    ${connParts.join('\n    ')}\n  </g>`,
     `  <g class="nodes">\n    ${nodeParts.join('\n    ')}\n  </g>`,
-    `  <g class="drawings">\n    ${drawingParts.join('\n    ')}\n  </g>`,
     `</svg>`,
   ].join('\n');
 }

@@ -19,21 +19,6 @@ const SHORTCUT_GROUPS = [
     ],
   },
   {
-    title: 'Pen & Paper Drawing',
-    items: [
-      ['Toggle Draw Mode', 'D'],
-      ['Return to Map Mode', 'V / Esc'],
-      ['Fountain Pen / Fineliner', 'P / N'],
-      ['Graphite Pencil / Highlighter', 'C / H'],
-      ['Line / Arrow / Box / Oval', 'L'],
-      ['Ink Lasso / Stroke Eraser', 'S / E'],
-      ['Snap Shape Angles / 1:1', '⇧ + Drag'],
-      ['Pan While Drawing', 'Space + Drag'],
-      ['Delete Selected Ink', '⌫'],
-      ['Undo / Redo Stroke', '⌘ Z / ⌘ ⇧ Z'],
-    ],
-  },
-  {
     title: 'E-Ink Studio & Views',
     items: [
       ['Command Palette', '⌘ K'],
@@ -43,6 +28,8 @@ const SHORTCUT_GROUPS = [
       ['Find in Map', '⌘ F'],
       ['Fit Map to Screen', '⌘ 0'],
       ['Reorganize Layout', '⌘ ⌥ L'],
+      ['Duplicate Subtree', '⌘ D'],
+      ['Undo / Redo', '⌘ Z / ⌘ ⇧ Z'],
       ['Zoom Around Cursor', '⌘ + Scroll'],
     ],
   },
@@ -58,7 +45,7 @@ export const ShortcutsModal: React.FC = () => {
     <div className="mf-modal-backdrop" onMouseDown={() => setOpen(false)}>
       <div
         className="mf-modal-card"
-        style={{ width: 'min(760px, 94vw)' }}
+        style={{ width: 'min(620px, 92vw)' }}
         onMouseDown={(e) => e.stopPropagation()}
       >
         <div

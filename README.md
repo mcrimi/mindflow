@@ -1,7 +1,7 @@
 <div align="center">
   <img src="assets/icon.png" alt="MindFlow App Icon" width="84" height="84" />
   <h1>MindFlow</h1>
-  <p><strong>Local-first E-Ink mind mapping &amp; pen-and-paper sketch studio for macOS — zero motion, zero shadows, crisp 1px rules, tactile freehand ink, and a live TypeScript plugin system.</strong></p>
+  <p><strong>Local-first E-Ink mind mapping studio for macOS — effortless style consistency, zero motion, zero shadows, crisp 1px rules, and a live TypeScript plugin system.</strong></p>
 
   <p>
     <a href="https://github.com/mcrimi/mindflow/actions/workflows/ci.yml"><img src="https://github.com/mcrimi/mindflow/actions/workflows/ci.yml/badge.svg" alt="CI Status" /></a>
@@ -15,7 +15,7 @@
   <img src="docs/screenshots/hero-eink-warm.png" alt="MindFlow — Warm E-Ink Paper Studio" width="100%" />
 </p>
 
-**MindFlow** is an open-source, 100% local desktop mind mapping and freehand sketching studio built with Electron, React, and TypeScript. Designed to bring the calm tactility of an e-ink tablet and paper notebook directly to your laptop: no SaaS, no accounts, no cloud fonts, and no telemetry. Maps and drawings are saved together in human-readable, git-friendly `.mindflow.json` files on your machine, and every workflow is extensible via drop-in runtime `.ts` / `.js` plugins.
+**MindFlow** is an open-source, 100% local desktop mind mapping studio built with Electron, React, and TypeScript. Designed to bring the calm tactility of an e-ink tablet directly to your laptop: no SaaS, no accounts, no cloud fonts, and no telemetry. Maps save in human-readable, git-friendly `.mindflow.json` files on your machine, start 100% visually consistent out of the box, and stay extensible via drop-in runtime `.ts` / `.js` plugins.
 
 ---
 
@@ -24,48 +24,43 @@
 <table>
   <tr>
     <td width="50%">
-      <img src="docs/screenshots/eink-draw-mode.png" alt="Pen & Paper Freehand Drawing Mode" />
-      <p align="center"><sub><strong>Pen &amp; Paper Draw Mode</strong> — Fountain pen, fineliner, textured pencil, highlighter, shapes, lasso &amp; eraser</sub></p>
+      <img src="docs/screenshots/eink-style-scope-bar.png" alt="Contextual Style Scope Bar" />
+      <p align="center"><sub><strong>Instant Style Consistency</strong> — Edit any node and apply to <strong>Branch</strong>, <strong>Same Level</strong>, or <strong>Whole Map</strong> in 1 click</sub></p>
     </td>
     <td width="50%">
-      <img src="docs/screenshots/eink-aa-popover.png" alt="Aa E-Ink Paper & Display Settings" />
-      <p align="center"><sub><strong><code>Aa</code> E-Ink Display Panel</strong> — Typeface, Warm/Grey/Night paper, surfaces, refresh flash &amp; ghosting</sub></p>
+      <img src="docs/screenshots/eink-aa-popover.png" alt="Aa Style Popover with Map Presets" />
+      <p align="center"><sub><strong><code>Aa Style</code> Panel</strong> — 5 cohesive Map Style Presets, Warm/Grey/Night paper, typography &amp; <strong>Unify All Nodes</strong></sub></p>
     </td>
   </tr>
   <tr>
     <td width="50%">
-      <img src="docs/screenshots/eink-ruled-drawers.png" alt="Ruled Notebook Paper with Outline & Inspector Drawers" />
-      <p align="center"><sub><strong>Ruled Notebook &amp; Drawers</strong> — Seamless ruled branches, subtle e-ink ghosting, Outline &amp; Inspector</sub></p>
+      <img src="docs/screenshots/eink-ruled-drawers.png" alt="Ruled Manuscript with Simplified Outline & Inspector Drawers" />
+      <p align="center"><sub><strong>Ruled Manuscript &amp; Quiet Drawers</strong> — Seamless ruled branches, progressive-disclosure Inspector &amp; synced Outline</sub></p>
     </td>
     <td width="50%">
-      <img src="docs/screenshots/eink-night-mode.png" alt="Night E-Ink Mode with Semantic Ink Inversion" />
-      <p align="center"><sub><strong>Night E-Ink</strong> — Inverted dark paper with automatic semantic ink adaptation across nodes and sketches</sub></p>
+      <img src="docs/screenshots/eink-night-mode.png" alt="Night Folio E-Ink Mode" />
+      <p align="center"><sub><strong>Night Folio</strong> — Inverted dark E-Ink paper (<code>#161615</code>) with automatic high-contrast ink adaptation</sub></p>
     </td>
   </tr>
 </table>
 
-### Authentic E-Ink Paper & Calm Studio UI
+### Effortless Style & Color Consistency
+- **Consistent From Node One**: Every built-in E-Ink theme uses unified primary ink across sibling branches — no random multi-shade drift — and every **New Map (`⌘N`)** automatically inherits your preferred preset.
+- **5 One-Click Cohesive Map Presets**: Switch the entire map cleanly between **Editorial Plates**, **Ruled Manuscript**, **Carta Minimal**, **Architect Mono**, and **Night Folio** from `Aa Style`, the Inspector, or `File → Start Consistent From Preset`.
+- **Contextual Style Scope Bar**: Change any node's color, fill, shape, font, size, weight, or alignment and immediately get a crisp `1px` bar offering one-click propagation to **Branch**, **Same Level**, or **Whole Map** — all in a single undoable step (`⌘Z`).
+- **One-Click Unify All Nodes**: See at a glance if any nodes have custom overrides and reset the entire map back into crisp visual harmony with one click.
+
+### Authentic E-Ink Paper & Calm, Simplified Studio UI
 - **Three Faithful E-Ink Paper Surfaces**: **Warm Paper** (`#ECEBE6`), **Grey Carta** (`#E2E2DF`), and **Night E-Ink** (`#161615`), plus an optional **Editorial Red Ink** proofreading accent (`#B22820` / `#D9483B`) or pure monochrome B&W mode.
-- **No Motion, No Shadows, 1px Rules**: Instant hard black/white button inversions, sharp `0px` editorial node plates, a `40px` top bar, a `30px` tabular-monospace e-reader bottom status bar, and collapsible Outline (`⌘⇧1`) & Inspector (`⌘⇧2`) drawers so the canvas opens as a serene sheet of paper.
-- **E-Ink Display Physics (`Aa`)**: Configure **Page Refresh** waveform flashes (`Frequent` / `Subtle` / `Off`) with a one-click manual **Refresh (`↻`)** trigger, subtle lingering **Ghosting** (`On` / `Off`), **Paper Surface** (`Blank`, `Dots`, `Ruled`, `Grid`), tactile **Paper Grain** (`On` / `Off`), and **Text Size** (`Small` / `Medium` / `Large`).
+- **Zero Motion, Zero Shadows, 1px Rules**: Instant hard black/white inversions, sharp `0px` editorial node plates, a streamlined 4-control top bar, a `30px` tabular-monospace e-reader status bar, and progressive-disclosure Outline (`⌘⇧1`) & Inspector (`⌘⇧2`) drawers that stay out of your way until needed.
+- **E-Ink Display Physics (`Aa Style`)**: Configure **Page Refresh** waveform flashes (`Frequent` / `Subtle` / `Off`) with a one-click manual **Refresh (`↻`)**, subtle lingering **Ghosting** (`On` / `Off`), **Paper Surface** (`Blank`, `Dots`, `Ruled`, `Grid`), tactile **Paper Grain**, and **Text Size**.
 - **Offline Bundled Book Typography**: Self-hosted WOFF2 **Literata**, **EB Garamond**, **Source Sans 3**, and **IBM Plex Mono** plus native macOS **Charter**, **Baskerville**, **American Typewriter**, and **Noteworthy** — zero external font requests.
 
-### Tactile Pen & Paper Drawing
-- **Docked Vertical Pen Rail**: Switch seamlessly between **Map** (`V`) and **Draw** (`D` / `⌘⇧D`) modes on an infinite world-space ink canvas that pans (`Space + Drag`) and zooms cleanly alongside your mind map.
-- **Full Tactile Pen Kit**:
-  - **Fountain Pen (`P`)**: Variable-width calligraphic outline tuned for MacBook trackpad velocity AND native PointerEvent Apple Pencil (Sidecar) / Wacom stylus pressure.
-  - **Fineliner (`N`)**: Crisp uniform technical nib.
-  - **Graphite Pencil (`C`)**: Textured organic paper-tooth graphite stroke.
-  - **Highlighter (`H`)**: Wide translucent wash with multiply/screen blending over text.
-  - **Shape Assist (`L`)**: Clean Lines, Arrows, Rectangles, and Ellipses (hold `⇧` to snap 15° angles or 1:1 proportions).
-  - **Ink Lasso (`S`) & Stroke Eraser (`E`)**: Circle strokes to drag-move, recolor, duplicate, or delete; sweep to erase with unified `⌘Z` / `⌘⇧Z` undo/redo.
-- **Semantic Ink Adaptation & Vector Export**: Strokes store semantic ink tones (`Ink`, `Graphite`, `Light`, `Editorial Red`) that automatically adapt between Warm, Grey, and Night paper, save inside `.mindflow.json`, and export cleanly to **SVG**, **2× PNG**, and **PDF**.
-
-### Effortless Mind Mapping, Safety & Extensibility
+### MindNode-Parity Workflows, Safety & Extensibility
 - **Auto-Tidy Smart Layout & Zero-Friction Editing**: Self-organizing trees across 4 layout modes (Balanced, Right, Left, Top-Down), live reflow drag-and-drop, instant type-to-rename, `Tab` mid-edit child creation, `⌘⏎` rapid-fire siblings, spatial arrow navigation (`↑↓←→` with auto-unfold), and live corner width handles.
-- **Multi-Node Batch Styling & Style Inheritance**: Shift-click or marquee-select multiple nodes to style them in one undoable step; new children automatically inherit parent visual styles and task status, with one-click **Apply to children**.
-- **Tasks, Quick Entry & Synced Outline**: Interactive leaf checkboxes (`Simple` or `4-State` workflow), single clickable parent task progress rings, `⌘⇧E` Quick Entry outline capture, Focus Mode (`⌘⇧F`), Visual Tag filters, Markdown notes, stickers, images, and curved Cross-Connections (`⌘L`).
-- **Zero-Data-Loss Temp Autosave & Pure-Git Self-Updater**: Atomic disk recovery protects unsaved maps & sketches across crashes and in-app git updates (`origin/main` pull → rebuild `MindFlow.app` → relaunch).
+- **Multi-Node Batch Styling & Style Inheritance**: Shift-click or marquee-select multiple nodes to style them in one undoable step; new children automatically inherit parent visual styles and task status.
+- **Tasks, Quick Entry & Synced Outline**: Interactive leaf checkboxes (`Simple` or `4-State` workflow), single clickable parent task progress rings, `⌘⇧E` Quick Entry outline capture, Focus Mode (`⌘⇧F`), Visual Tag filters, Markdown notes, glyph marks, images, and curved Cross-Connections (`⌘L`).
+- **Zero-Data-Loss Temp Autosave & Pure-Git Self-Updater**: Atomic disk recovery protects unsaved maps across crashes and in-app git updates (`origin/main` pull → rebuild `MindFlow.app` → relaunch).
 - **Import & Export**: `.mindflow.json`, `.mindnode`, `.opml`, `.md`, `.mm` FreeMind, standalone Vector `.svg`, 2× `.png`, `.pdf`, and Mermaid `.mmd`.
 
 ---
@@ -106,12 +101,6 @@ Once built from your local clone, open **MindFlow → Check for Updates…** (or
 | Action | Shortcut |
 | :--- | :--- |
 | Command Palette | `⌘K` |
-| Toggle Draw Mode (anywhere) | `⌘⇧D` (or `D` on empty paper) |
-| Return to Map Mode | `V` or `Esc` |
-| Fountain Pen / Fineliner / Pencil / Highlighter | `P` / `N` / `C` / `H` |
-| Shape Assist (Arrow) / Ink Lasso / Stroke Eraser | `L` / `S` / `E` |
-| Snap Shape Angles / 1:1 Aspect Ratio | `⇧` + Drag |
-| Pan Canvas (Map or Draw Mode) | `Space` + Drag / Trackpad Scroll |
 | Quick Entry Outline | `⌘⇧E` |
 | Add Child Node (also works mid-edit) | `Tab` |
 | Add Sibling Below / Above | `Return` / `⇧Return` |
@@ -126,7 +115,8 @@ Once built from your local clone, open **MindFlow → Check for Updates…** (or
 | Search in Map | `⌘F` |
 | Toggle Outline / Inspector / Minimap | `⌘⇧1` / `⌘⇧2` / `⌘⇧M` |
 | Reorganize Auto-Layout / Fit to Screen | `⌘⌥L` / `⌘0` |
-| Undo / Redo (Nodes & Ink) | `⌘Z` / `⌘⇧Z` |
+| Pan Canvas / Zoom Around Cursor | `Space` + Drag / `⌘` + Scroll |
+| Undo / Redo | `⌘Z` / `⌘⇧Z` |
 | Delete / Delete Keeping Children | `⌫` / `⇧⌫` |
 
 ---
@@ -180,7 +170,7 @@ See ready-to-use examples in [`examples/plugins/`](examples/plugins/).
 npm run typecheck          # TypeScript check (renderer + Electron main/preload)
 npm run test:unit          # Vitest unit & integration suite
 npm run build              # Production Vite renderer + Electron esbuild bundle
-npm run test:e2e:web       # Playwright Web E2E suite (E-Ink studio + drawing + mind mapping)
+npm run test:e2e:web       # Playwright Web E2E suite (E-Ink studio + consistency + mind mapping)
 npm run test:e2e:electron  # Playwright Electron desktop E2E suite (plugins, IPC, updater, recovery)
 npm run test:all           # Run every check end-to-end
 ```

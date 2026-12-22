@@ -179,17 +179,16 @@ describe('io serializers, importers, and exporters', () => {
     expect(parsed.density).toBe('airy');
     expect(parsed.taskOptions).toEqual(customized.taskOptions);
     expect(parsed.nodes[firstChildId].task?.status).toBe('in-progress');
-    expect(parsed.strokes?.length).toBeGreaterThan(0);
 
-    // Legacy document without new optional keys or with old theme/bg ids migrates cleanly
+    // Legacy document with old theme/bg ids and extra fields (e.g. legacy strokes) migrates cleanly
     const legacyRaw = JSON.parse(serializeDocument(sample)) as Record<string, unknown>;
     legacyRaw.themeId = 'monochrome';
     legacyRaw.canvasBackground = 'cosmos';
+    legacyRaw.strokes = [{ id: 'legacy_stroke', tool: 'fountain', points: [{ x: 0, y: 0 }] }];
     delete legacyRaw.fontPreset;
     delete legacyRaw.mapSkin;
     delete legacyRaw.density;
     delete legacyRaw.taskOptions;
-    delete legacyRaw.strokes;
 
     const hydrated = deserializeDocument(JSON.stringify(legacyRaw));
     expect(hydrated.themeId).toBe('eink-night');
@@ -198,7 +197,6 @@ describe('io serializers, importers, and exporters', () => {
     expect(hydrated.mapSkin).toBe('cards');
     expect(hydrated.density).toBe('balanced');
     expect(hydrated.smartLayout).toBe(true);
-    expect(hydrated.strokes).toEqual([]);
     expect(hydrated.taskOptions).toEqual({
       checkboxStyle: 'square',
       taskMode: 'simple',
@@ -209,7 +207,7 @@ describe('io serializers, importers, and exporters', () => {
     });
   });
 
-  it('roundtrips E-Ink Warm paper, notebook surfaces, and freehand strokes in SVG export', () => {
+  it('roundtrips E-Ink Warm paper and notebook surfaces cleanly in SVG export', () => {
     const sample = createSampleDocument();
     expect(sample.themeId).toBe('eink-warm');
     expect(sample.canvasBackground).toBe('blank');
@@ -223,7 +221,7 @@ describe('io serializers, importers, and exporters', () => {
     const warmTheme = BUILTIN_THEMES.find((t) => t.id === 'eink-warm')!;
     const ruledSvg = exportToSvg(ruledDoc, warmTheme);
     expect(ruledSvg).toContain('id="mf-paper-ruled"');
-    expect(ruledSvg).toContain('<g class="drawings">');
     expect(ruledSvg).toContain('#ECEBE6');
+    expect(ruledSvg).not.toContain('<g class="drawings">');
   });
 });

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Command, Search } from 'lucide-react';
 import { usePluginSnapshot } from '../../hooks/usePluginSnapshot';
-import { BUILTIN_THEMES, FONT_PRESETS } from '../../model/defaults';
+import { BUILTIN_THEMES, FONT_PRESETS, MAP_STYLE_PRESETS } from '../../model/defaults';
 import { reloadDiskPluginsFromDesktop } from '../../plugins/builtinExamples';
 import { pluginRegistry } from '../../plugins/registry';
 import { useMindStore } from '../../store/useMindStore';
@@ -38,6 +38,9 @@ export const CommandPalette: React.FC = () => {
   const setFontPreset = useMindStore((s) => s.setFontPreset);
   const setMapSkin = useMindStore((s) => s.setMapSkin);
   const setDensity = useMindStore((s) => s.setDensity);
+  const applyMapPreset = useMindStore((s) => s.applyMapPreset);
+  const unifyMapStyles = useMindStore((s) => s.unifyMapStyles);
+  const applyNodeStyleToScope = useMindStore((s) => s.applyNodeStyleToScope);
   const updateTaskOptions = useMindStore((s) => s.updateTaskOptions);
   const setMotionMode = useMindStore((s) => s.setMotionMode);
   const soundEnabled = useMindStore((s) => s.soundEnabled);
@@ -214,76 +217,40 @@ export const CommandPalette: React.FC = () => {
         keywords: 'paper grain ghosting red ink typeface aa',
         run: () => useMindStore.getState().setEInkSettingsOpen(true),
       },
+      ...MAP_STYLE_PRESETS.map((preset) => ({
+        id: `cmd-preset-${preset.id}`,
+        title: `Preset: ${preset.name}`,
+        category: 'Preset',
+        keywords: `preset style consistent ${preset.subtitle}`,
+        run: () => applyMapPreset(preset.id),
+      })),
       {
-        id: 'cmd-mode-draw',
-        title: 'Draw: Switch to Freehand Ink Mode',
-        category: 'Drawing',
-        shortcut: 'D',
-        keywords: 'pen sketch draw paper ink',
-        run: () => useMindStore.getState().setCanvasMode('draw'),
+        id: 'cmd-unify-styles',
+        title: 'Style: Unify All Nodes to Map Style',
+        category: 'Style',
+        keywords: 'consistent reset uniform harmonize clean colors',
+        run: () => unifyMapStyles(),
       },
       {
-        id: 'cmd-mode-map',
-        title: 'Draw: Return to Mind Map Mode',
-        category: 'Drawing',
-        shortcut: 'V',
-        keywords: 'select pointer map mode',
-        run: () => useMindStore.getState().setCanvasMode('map'),
+        id: 'cmd-apply-style-whole-map',
+        title: 'Style: Apply Selected Node Style to Whole Map',
+        category: 'Style',
+        keywords: 'consistent copy propagate match all nodes',
+        run: () => targetNodeId && applyNodeStyleToScope(targetNodeId, 'whole-map'),
       },
       {
-        id: 'cmd-tool-fountain',
-        title: 'Draw Tool: Fountain Pen',
-        category: 'Drawing',
-        shortcut: 'P',
-        run: () => useMindStore.getState().setDrawingTool('fountain'),
+        id: 'cmd-apply-style-branch',
+        title: 'Style: Apply Selected Node Style to Branch',
+        category: 'Style',
+        keywords: 'consistent copy propagate children subtree',
+        run: () => targetNodeId && applyNodeStyleToScope(targetNodeId, 'branch'),
       },
       {
-        id: 'cmd-tool-fineliner',
-        title: 'Draw Tool: Fineliner',
-        category: 'Drawing',
-        shortcut: 'N',
-        run: () => useMindStore.getState().setDrawingTool('fineliner'),
-      },
-      {
-        id: 'cmd-tool-pencil',
-        title: 'Draw Tool: Graphite Pencil',
-        category: 'Drawing',
-        shortcut: 'C',
-        run: () => useMindStore.getState().setDrawingTool('pencil'),
-      },
-      {
-        id: 'cmd-tool-highlighter',
-        title: 'Draw Tool: Highlighter Wash',
-        category: 'Drawing',
-        shortcut: 'H',
-        run: () => useMindStore.getState().setDrawingTool('highlighter'),
-      },
-      {
-        id: 'cmd-tool-arrow',
-        title: 'Draw Tool: Arrow Shape',
-        category: 'Drawing',
-        shortcut: 'L',
-        run: () => useMindStore.getState().setDrawingTool('arrow'),
-      },
-      {
-        id: 'cmd-tool-lasso',
-        title: 'Draw Tool: Ink Lasso Select',
-        category: 'Drawing',
-        shortcut: 'S',
-        run: () => useMindStore.getState().setDrawingTool('lasso'),
-      },
-      {
-        id: 'cmd-tool-eraser',
-        title: 'Draw Tool: Stroke Eraser',
-        category: 'Drawing',
-        shortcut: 'E',
-        run: () => useMindStore.getState().setDrawingTool('eraser'),
-      },
-      {
-        id: 'cmd-clear-ink',
-        title: 'Draw: Clear All Ink Strokes',
-        category: 'Drawing',
-        run: () => useMindStore.getState().clearStrokes(),
+        id: 'cmd-apply-style-level',
+        title: 'Style: Apply Selected Node Style to Same Level',
+        category: 'Style',
+        keywords: 'consistent copy propagate siblings depth',
+        run: () => targetNodeId && applyNodeStyleToScope(targetNodeId, 'same-level'),
       },
       ...allThemes.map((t) => ({
         id: `cmd-theme-${t.id}`,
@@ -611,6 +578,9 @@ export const CommandPalette: React.FC = () => {
     setFontPreset,
     setMapSkin,
     setDensity,
+    applyMapPreset,
+    unifyMapStyles,
+    applyNodeStyleToScope,
     updateTaskOptions,
     setMotionMode,
     soundEnabled,

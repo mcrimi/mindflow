@@ -3,7 +3,8 @@ import {
   EInkSettings,
   FontPreset,
   FontPresetDefinition,
-  InkTone,
+  MapStylePreset,
+  MapStylePresetId,
   MindDocument,
   MindNode,
   TaskOptions,
@@ -26,6 +27,116 @@ export const DEFAULT_EINK_SETTINGS: EInkSettings = {
   editorialAccent: true,
   textScale: 'medium',
 };
+
+export const DEFAULT_MAP_PRESET_ID: MapStylePresetId = 'editorial-plates';
+
+export const MAP_STYLE_PRESETS: MapStylePreset[] = [
+  {
+    id: 'editorial-plates',
+    name: 'Editorial Plates',
+    subtitle: 'Warm paper · Literata · Plates',
+    themeId: 'eink-warm',
+    fontPreset: 'literata',
+    mapSkin: 'cards',
+    canvasBackground: 'blank',
+    branchStyle: 'organic',
+    density: 'balanced',
+    editorialAccent: true,
+  },
+  {
+    id: 'ruled-manuscript',
+    name: 'Ruled Manuscript',
+    subtitle: 'Warm paper · Ruled branches',
+    themeId: 'eink-warm',
+    fontPreset: 'literata',
+    mapSkin: 'underline',
+    canvasBackground: 'ruled',
+    branchStyle: 'organic',
+    density: 'balanced',
+    editorialAccent: true,
+  },
+  {
+    id: 'carta-minimal',
+    name: 'Carta Minimal',
+    subtitle: 'Grey paper · Charter · Dots',
+    themeId: 'eink-grey',
+    fontPreset: 'charter',
+    mapSkin: 'cards',
+    canvasBackground: 'dots',
+    branchStyle: 'organic',
+    density: 'balanced',
+    editorialAccent: true,
+  },
+  {
+    id: 'architect-mono',
+    name: 'Architect Mono',
+    subtitle: 'Grey grid · Plex Mono · Elbow',
+    themeId: 'eink-grey',
+    fontPreset: 'ibm-mono',
+    mapSkin: 'wireframe',
+    canvasBackground: 'grid',
+    branchStyle: 'orthogonal',
+    density: 'balanced',
+    editorialAccent: false,
+  },
+  {
+    id: 'night-folio',
+    name: 'Night Folio',
+    subtitle: 'Dark ink · Literata · Plates',
+    themeId: 'eink-night',
+    fontPreset: 'literata',
+    mapSkin: 'cards',
+    canvasBackground: 'blank',
+    branchStyle: 'organic',
+    density: 'balanced',
+    editorialAccent: true,
+  },
+];
+
+export function getMapPresetById(presetId?: MapStylePresetId | string | null): MapStylePreset {
+  return (
+    MAP_STYLE_PRESETS.find((p) => p.id === presetId) ??
+    MAP_STYLE_PRESETS[0]
+  );
+}
+
+export function detectActiveMapPreset(
+  doc: MindDocument,
+  editorialAccent: boolean,
+): MapStylePresetId | null {
+  const match = MAP_STYLE_PRESETS.find(
+    (p) =>
+      p.themeId === doc.themeId &&
+      p.fontPreset === (doc.fontPreset ?? 'literata') &&
+      p.mapSkin === (doc.mapSkin ?? 'cards') &&
+      p.canvasBackground === doc.canvasBackground &&
+      p.branchStyle === doc.branchStyle &&
+      p.editorialAccent === editorialAccent,
+  );
+  return match ? match.id : null;
+}
+
+const DEFAULT_PRESET_STORAGE_KEY = 'mindflow.defaultPreset';
+
+export function loadDefaultPresetId(): MapStylePresetId {
+  try {
+    const stored = localStorage.getItem(DEFAULT_PRESET_STORAGE_KEY);
+    if (stored && MAP_STYLE_PRESETS.some((p) => p.id === stored)) {
+      return stored as MapStylePresetId;
+    }
+  } catch {
+    // ignore storage errors in headless/SSR environments
+  }
+  return DEFAULT_MAP_PRESET_ID;
+}
+
+export function saveDefaultPresetId(presetId: MapStylePresetId): void {
+  try {
+    localStorage.setItem(DEFAULT_PRESET_STORAGE_KEY, presetId);
+  } catch {
+    // ignore storage errors
+  }
+}
 
 export const FONT_PRESETS: FontPresetDefinition[] = [
   {
@@ -126,6 +237,7 @@ export function normalizeCanvasBackground(bg?: string): CanvasBackground {
 /**
  * Three authentic E-Ink paper surfaces faithfully drawn from marianocrimi.com:
  * Warm Paper (#ECEBE6), Carta Grey (#E2E2DF), and Night E-Ink (#161615).
+ * Branch palettes use unified primary ink so sibling branches stay 100% consistent out of the box.
  */
 export const BUILTIN_THEMES: ThemeDefinition[] = [
   {
@@ -151,13 +263,13 @@ export const BUILTIN_THEMES: ThemeDefinition[] = [
     nodeBorder: '#1B1B19',
     branchPalette: [
       '#1B1B19',
-      '#3A3935',
       '#1B1B19',
-      '#54534E',
-      '#2B2A27',
-      '#474642',
       '#1B1B19',
-      '#61605A',
+      '#1B1B19',
+      '#1B1B19',
+      '#1B1B19',
+      '#1B1B19',
+      '#1B1B19',
     ],
     connectionColor: '#5E5D58',
   },
@@ -184,13 +296,13 @@ export const BUILTIN_THEMES: ThemeDefinition[] = [
     nodeBorder: '#1B1B19',
     branchPalette: [
       '#1B1B19',
-      '#3D3D3A',
       '#1B1B19',
-      '#555551',
-      '#2C2C29',
-      '#484844',
       '#1B1B19',
-      '#60605B',
+      '#1B1B19',
+      '#1B1B19',
+      '#1B1B19',
+      '#1B1B19',
+      '#1B1B19',
     ],
     connectionColor: '#5A5A56',
   },
@@ -217,13 +329,13 @@ export const BUILTIN_THEMES: ThemeDefinition[] = [
     nodeBorder: '#E4E2DB',
     branchPalette: [
       '#E4E2DB',
-      '#BEBDB6',
       '#E4E2DB',
-      '#9B9992',
-      '#D1CFC8',
-      '#ABA9A2',
       '#E4E2DB',
-      '#898780',
+      '#E4E2DB',
+      '#E4E2DB',
+      '#E4E2DB',
+      '#E4E2DB',
+      '#E4E2DB',
     ],
     connectionColor: '#9B9992',
   },
@@ -252,24 +364,6 @@ export function normalizeThemeId(themeId?: string, extraThemes: ThemeDefinition[
   if (BUILTIN_THEMES.some((t) => t.id === themeId)) return themeId;
   if (extraThemes.some((t) => t.id === themeId)) return themeId;
   return LEGACY_THEME_MAP[themeId] ?? 'eink-warm';
-}
-
-export function resolveInkToneColor(
-  tone: InkTone,
-  theme: ThemeDefinition,
-  editorialAccent = true,
-): string {
-  switch (tone) {
-    case 'ink':
-      return theme.textPrimary;
-    case 'graphite':
-      return theme.textSecondary;
-    case 'light':
-      return theme.borderSubtle;
-    case 'red':
-      if (!editorialAccent) return theme.textPrimary;
-      return theme.editorialAccent ?? (theme.mode === 'dark' ? '#D9483B' : '#B22820');
-  }
 }
 
 export const STICKER_PRESETS = [
@@ -348,7 +442,11 @@ export function createNodeRecord(
   };
 }
 
-export function createEmptyDocument(title = 'Untitled Map'): MindDocument {
+export function createEmptyDocument(
+  title = 'Untitled Map',
+  presetId?: MapStylePresetId,
+): MindDocument {
+  const preset = getMapPresetById(presetId ?? loadDefaultPresetId());
   const now = new Date().toISOString();
   const rootId = createId('root');
   const rootNode = createNodeRecord(title, null, {
@@ -362,20 +460,19 @@ export function createEmptyDocument(title = 'Untitled Map'): MindDocument {
     title,
     createdAt: now,
     updatedAt: now,
-    themeId: 'eink-warm',
-    fontPreset: 'literata',
-    mapSkin: 'cards',
-    density: 'balanced',
+    themeId: preset.themeId,
+    fontPreset: preset.fontPreset,
+    mapSkin: preset.mapSkin,
+    density: preset.density,
     taskOptions: { ...DEFAULT_TASK_OPTIONS },
     defaultLayout: 'horizontal-balanced',
-    branchStyle: 'organic',
-    canvasBackground: 'blank',
+    branchStyle: preset.branchStyle,
+    canvasBackground: preset.canvasBackground,
     smartLayout: true,
     roots: [rootId],
     nodes: { [rootId]: rootNode },
     connections: {},
     tags: {},
-    strokes: [],
     viewport: { x: 0, y: 0, zoom: 1 },
   };
 }

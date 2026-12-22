@@ -33,34 +33,6 @@ export function createSampleDocument(): MindDocument {
         arrowHead: 'end',
       },
     },
-    // Subtle hand-inked editorial margin annotation demonstrating pen-and-paper drawing
-    strokes: [
-      {
-        id: 'sample_stroke_arrow',
-        tool: 'arrow',
-        tone: 'red',
-        size: 2.2,
-        createdAt: now,
-        points: [
-          { x: -204, y: 326, p: 0.5, t: 0 },
-          { x: -134, y: 344, p: 0.5, t: 180 },
-        ],
-      },
-      {
-        id: 'sample_stroke_underline',
-        tool: 'fountain',
-        tone: 'red',
-        size: 2.4,
-        createdAt: now,
-        points: [
-          { x: -112, y: 406, p: 0.45, t: 0 },
-          { x: -64, y: 409, p: 0.68, t: 45 },
-          { x: -10, y: 407, p: 0.72, t: 95 },
-          { x: 38, y: 404, p: 0.55, t: 145 },
-          { x: 74, y: 402, p: 0.35, t: 190 },
-        ],
-      },
-    ],
     nodes: {
       root_main: {
         id: 'root_main',
@@ -68,7 +40,7 @@ export function createSampleDocument(): MindDocument {
         children: ['b_canvas', 'b_workflow', 'b_platform', 'b_storage'],
         title: 'Product Architecture & Q3 Plan',
         notes:
-          '## MindFlow E-Ink Studio\n\nLocal-first mind mapping & pen-and-paper sketching.\n\n- **Tab** to add child node\n- **Enter** to add sibling\n- **D** or **⌘⇧D** to draw with fountain pen, pencil, or highlighter\n- **Aa** in the top bar for Warm / Grey / Night paper & e-ink refresh',
+          '## MindFlow E-Ink Studio\n\nLocal-first mind mapping on quiet E-Ink paper.\n\n- **Tab** to add child node · **Enter** to add sibling\n- **Aa Style** in the top bar for 1-click Map Presets, Warm/Grey/Night paper & Unify All Nodes\n- Edit any node color, shape, or font and click **Whole Map**, **Branch**, or **Same Level** in the scope bar to keep the entire map consistent',
         tagIds: ['tag_core'],
         position: { x: 0, y: 0 },
         createdAt: now,
@@ -264,7 +236,6 @@ export function createSampleDocument(): MindDocument {
         title: 'Quick Ideas',
         tagIds: [],
         position: { x: -80, y: 340 },
-        style: { shape: 'rectangle', fontWeight: 'semibold', fontSize: 15 },
         createdAt: now,
         updatedAt: now,
       },

@@ -13,11 +13,11 @@ export const ToastHost: React.FC = () => {
       {toasts.map((t) => (
         <div key={t.id} className="mf-toast" data-testid="toast-item">
           {t.tone === 'success' ? (
-            <CheckCircle2 size={14} style={{ color: '#34D399' }} />
+            <CheckCircle2 size={14} style={{ color: 'var(--ink)' }} />
           ) : t.tone === 'error' ? (
-            <AlertCircle size={14} style={{ color: '#F87171' }} />
+            <AlertCircle size={14} style={{ color: 'var(--editorial-red)' }} />
           ) : (
-            <Info size={14} style={{ color: 'var(--accent)' }} />
+            <Info size={14} style={{ color: 'var(--ink)' }} />
           )}
           <span>{t.message}</span>
           <button

@@ -53,36 +53,35 @@ export interface EInkSettings {
   textScale: EInkTextScale;
 }
 
-export type CanvasMode = 'map' | 'draw';
+export type MapStylePresetId =
+  | 'editorial-plates'
+  | 'ruled-manuscript'
+  | 'carta-minimal'
+  | 'architect-mono'
+  | 'night-folio';
 
-export type StrokeTool =
-  | 'fountain'
-  | 'fineliner'
-  | 'pencil'
-  | 'highlighter'
-  | 'line'
-  | 'arrow'
-  | 'rectangle'
-  | 'ellipse';
-
-export type DrawingTool = StrokeTool | 'lasso' | 'eraser';
-
-export type InkTone = 'ink' | 'graphite' | 'light' | 'red';
-
-export interface StrokePoint {
-  x: number;
-  y: number;
-  p: number;
-  t: number;
+export interface MapStylePreset {
+  id: MapStylePresetId;
+  name: string;
+  subtitle: string;
+  themeId: string;
+  fontPreset: FontPreset;
+  mapSkin: MapStyleSkin;
+  canvasBackground: CanvasBackground;
+  branchStyle: BranchStyle;
+  density: SpacingDensity;
+  editorialAccent: boolean;
 }
 
-export interface DrawingStroke {
+export type StyleApplyScope = 'branch' | 'same-level' | 'whole-map';
+
+export interface PendingStyleChange {
   id: string;
-  tool: StrokeTool;
-  tone: InkTone;
-  size: number;
-  points: StrokePoint[];
-  createdAt: string;
+  sourceNodeId: string;
+  sourceDepth: number;
+  label: string;
+  stylePatch: Partial<NodeStyle>;
+  clearedAll?: boolean;
 }
 
 export interface TaskOptions {
@@ -191,7 +190,6 @@ export interface MindDocument {
   nodes: Record<string, MindNode>;
   connections: Record<string, CrossConnection>;
   tags: Record<string, VisualTag>;
-  strokes?: DrawingStroke[];
   viewport?: ViewportState;
   metadata?: Record<string, unknown>;
 }

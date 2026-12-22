@@ -9,32 +9,14 @@ import {
   RefreshCw,
   Sparkles,
 } from 'lucide-react';
-import { DrawingTool } from '../../model/types';
 import { useMindStore } from '../../store/useMindStore';
-
-const TOOL_LABELS: Record<DrawingTool, string> = {
-  fountain: 'Fountain',
-  fineliner: 'Fineliner',
-  pencil: 'Pencil',
-  highlighter: 'Highlighter',
-  line: 'Line',
-  arrow: 'Arrow',
-  rectangle: 'Box',
-  ellipse: 'Oval',
-  lasso: 'Lasso',
-  eraser: 'Eraser',
-};
 
 export const StatusBar: React.FC = () => {
   const doc = useMindStore((s) => s.document);
   const viewport = useMindStore((s) => s.viewport);
-  const canvasMode = useMindStore((s) => s.canvasMode);
-  const drawingTool = useMindStore((s) => s.drawingTool);
-  const selectedStrokeIds = useMindStore((s) => s.selectedStrokeIds);
   const connectingFromNodeId = useMindStore((s) => s.connectingFromNodeId);
   const minimapOpen = useMindStore((s) => s.minimapOpen);
 
-  const setCanvasMode = useMindStore((s) => s.setCanvasMode);
   const zoomBy = useMindStore((s) => s.zoomBy);
   const setViewport = useMindStore((s) => s.setViewport);
   const reorganizeLayout = useMindStore((s) => s.reorganizeLayout);
@@ -54,52 +36,24 @@ export const StatusBar: React.FC = () => {
         if (n.task.completed || n.task.status === 'done') taskDone += 1;
       }
     }
-    const strokesCount = doc.strokes?.length ?? 0;
-    return { nodeCount: allNodes.length, taskTotal, taskDone, strokesCount };
-  }, [doc.nodes, doc.strokes]);
+    return { nodeCount: allNodes.length, taskTotal, taskDone };
+  }, [doc.nodes]);
 
   const isConnecting = Boolean(connectingFromNodeId);
 
-  const centerHint =
-    canvasMode === 'draw'
-      ? drawingTool === 'lasso'
-        ? selectedStrokeIds.length > 0
-          ? `${selectedStrokeIds.length} selected · Drag to move · ⌫ delete · Esc clear`
-          : 'Draw loop around ink strokes · Space drag to pan · V map mode'
-        : drawingTool === 'eraser'
-          ? 'Sweep across ink strokes to erase · Space drag to pan · V map mode'
-          : 'Drag to ink · Hold Shift to snap shapes · Space pan · V map · ⌘Z undo'
-      : isConnecting
-        ? 'Click destination node to connect · Esc cancel'
-        : 'Tab child · ⏎ sibling · D draw · ⌥↑↓ reorder · Type to rename';
+  const centerHint = isConnecting
+    ? 'Click destination node to connect · Esc cancel'
+    : 'Tab child · ⏎ sibling · Type to rename · ⌘K commands';
 
   return (
     <footer className="mf-statusbar" data-testid="eink-statusbar">
       <div className="mf-statusbar-left">
-        <button
-          type="button"
-          className={`mf-status-badge ${canvasMode === 'draw' ? 'is-draw' : ''}`}
-          data-testid="statusbar-mode-badge"
-          title={canvasMode === 'draw' ? 'Switch to Map Mode (V)' : 'Switch to Draw Mode (D)'}
-          onClick={() => setCanvasMode(canvasMode === 'draw' ? 'map' : 'draw')}
-        >
-          {canvasMode === 'draw' ? `Draw · ${TOOL_LABELS[drawingTool]}` : 'Map'}
-        </button>
-
         <span>{stats.nodeCount} nodes</span>
         {stats.taskTotal > 0 && (
           <>
             <span className="mf-status-sep" />
             <span>
               {stats.taskDone}/{stats.taskTotal} tasks
-            </span>
-          </>
-        )}
-        {stats.strokesCount > 0 && (
-          <>
-            <span className="mf-status-sep" />
-            <span data-testid="statusbar-stroke-count">
-              {stats.strokesCount} {stats.strokesCount === 1 ? 'stroke' : 'strokes'}
             </span>
           </>
         )}
