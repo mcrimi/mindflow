@@ -2,7 +2,7 @@
   "name": "mindflow",
   "version": "1.0.0",
   "private": true,
-  "description": "MindFlow — Local-first macOS mind mapping studio with refined minimalist UI, organic auto-tidy layouts, and a runtime TypeScript plugin system",
+  "description": "MindFlow — A subdued, opinionated E-Ink mind mapping studio for macOS. Local-first, quiet by default, and extensible in TypeScript.",
   "main": "dist-electron/main.js",
   "author": "mcrimi",
   "license": "MIT",
@@ -17,12 +17,13 @@
   "keywords": [
     "mindmap",
     "mind-mapping",
+    "e-ink",
     "macos",
     "electron",
     "local-first",
     "react",
     "typescript",
-    "productivity",
+    "thinking-tool",
     "plugins"
   ],
   "scripts": {

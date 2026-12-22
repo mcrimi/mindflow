@@ -1,33 +1,136 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none">
-  <rect width="512" height="512" rx="112" fill="#0C0D0F" />
-  <rect x="16" y="16" width="480" height="480" rx="96" stroke="#262A33" stroke-width="4" />
-  <path
-    d="M256 256 C198 256, 178 168, 120 168"
-    stroke="#5E9EFF"
-    stroke-width="14"
-    stroke-linecap="round"
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" fill="none">
+  <defs>
+    <linearGradient id="paper-tone" x1="512" y1="44" x2="512" y2="980" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F0EFEA" />
+      <stop offset="100%" stop-color="#E5E4DD" />
+    </linearGradient>
+    <pattern id="paper-dots" width="32" height="32" patternUnits="userSpaceOnUse">
+      <circle cx="16" cy="16" r="1.6" fill="#C4C3BC" opacity="0.55" />
+    </pattern>
+    <clipPath id="squircle-clip">
+      <rect x="44" y="44" width="936" height="936" rx="212" />
+    </clipPath>
+  </defs>
+
+  <!-- Tactile Warm E-Ink Paper Squircle -->
+  <g clip-path="url(#squircle-clip)">
+    <rect x="44" y="44" width="936" height="936" fill="url(#paper-tone)" />
+    <!-- Whisper-subtle dot-matrix paper texture cleanly bounded inside the inner margin -->
+    <rect x="96" y="96" width="832" height="832" rx="164" fill="url(#paper-dots)" />
+  </g>
+
+  <!-- Refined Charcoal Outer Hairline -->
+  <rect
+    x="44"
+    y="44"
+    width="936"
+    height="936"
+    rx="212"
+    fill="none"
+    stroke="#1B1B19"
+    stroke-width="8"
   />
-  <path
-    d="M256 256 C198 256, 178 344, 120 344"
-    stroke="#34D399"
-    stroke-width="14"
-    stroke-linecap="round"
+
+  <!-- Quiet Letterpress Inner Margin Frame -->
+  <rect
+    x="92"
+    y="92"
+    width="840"
+    height="840"
+    rx="168"
+    fill="none"
+    stroke="#C4C3BC"
+    stroke-width="3"
   />
+
+  <!-- 4 Unified Organic Tapered Charcoal Ink Branches -->
+  <!-- Top-Left -->
   <path
-    d="M256 256 C314 256, 334 168, 392 168"
-    stroke="#F59E0B"
-    stroke-width="14"
-    stroke-linecap="round"
+    d="M 412 498 C 340 498, 354 348, 278 348 L 278 358 C 344 358, 330 518, 412 518 Z"
+    fill="#1B1B19"
   />
+  <!-- Bottom-Left -->
   <path
-    d="M256 256 C314 256, 334 344, 392 344"
-    stroke="#38BDF8"
-    stroke-width="14"
-    stroke-linecap="round"
+    d="M 412 506 C 330 506, 344 666, 278 666 L 278 676 C 354 676, 340 526, 412 526 Z"
+    fill="#1B1B19"
   />
-  <rect x="200" y="216" width="112" height="80" rx="22" fill="#181A20" stroke="#5E9EFF" stroke-width="6" />
-  <circle cx="110" cy="168" r="24" fill="#13151A" stroke="#5E9EFF" stroke-width="6" />
-  <circle cx="110" cy="344" r="24" fill="#13151A" stroke="#34D399" stroke-width="6" />
-  <circle cx="402" cy="168" r="24" fill="#13151A" stroke="#F59E0B" stroke-width="6" />
-  <circle cx="402" cy="344" r="24" fill="#13151A" stroke="#38BDF8" stroke-width="6" />
+  <!-- Top-Right (terminates cleanly at the outer edge of the focal plate halo) -->
+  <path
+    d="M 612 498 C 684 498, 668 348, 734 348 L 734 358 C 678 358, 694 518, 612 518 Z"
+    fill="#1B1B19"
+  />
+  <!-- Bottom-Right -->
+  <path
+    d="M 612 506 C 694 506, 680 666, 746 666 L 746 676 C 670 676, 684 526, 612 526 Z"
+    fill="#1B1B19"
+  />
+
+  <!-- Top-Left Satellite Editorial Plate -->
+  <rect
+    x="140"
+    y="314"
+    width="140"
+    height="78"
+    fill="#ECEBE6"
+    stroke="#1B1B19"
+    stroke-width="9"
+  />
+  <rect x="172" y="348" width="76" height="10" fill="#1B1B19" />
+
+  <!-- Bottom-Left Satellite Editorial Plate -->
+  <rect
+    x="140"
+    y="632"
+    width="140"
+    height="78"
+    fill="#ECEBE6"
+    stroke="#1B1B19"
+    stroke-width="9"
+  />
+  <rect x="172" y="666" width="76" height="10" fill="#1B1B19" />
+
+  <!-- Top-Right Active Focal Plate with Crisp Editorial Red Proofing Frame -->
+  <rect
+    x="730"
+    y="300"
+    width="168"
+    height="106"
+    fill="#ECEBE6"
+    stroke="#B22820"
+    stroke-width="8"
+  />
+  <rect
+    x="744"
+    y="314"
+    width="140"
+    height="78"
+    fill="#ECEBE6"
+    stroke="#1B1B19"
+    stroke-width="9"
+  />
+  <rect x="768" y="344" width="18" height="18" fill="#B22820" />
+  <rect x="800" y="348" width="58" height="10" fill="#1B1B19" />
+
+  <!-- Bottom-Right Satellite Editorial Plate -->
+  <rect
+    x="744"
+    y="632"
+    width="140"
+    height="78"
+    fill="#ECEBE6"
+    stroke="#1B1B19"
+    stroke-width="9"
+  />
+  <rect x="776" y="666" width="76" height="10" fill="#1B1B19" />
+
+  <!-- Central Inverted Solid Ink Root Plate (0px corners) -->
+  <rect
+    x="404"
+    y="444"
+    width="216"
+    height="136"
+    fill="#1B1B19"
+  />
+  <rect x="448" y="494" width="128" height="14" fill="#ECEBE6" />
+  <rect x="474" y="524" width="76" height="9" fill="#ECEBE6" opacity="0.62" />
 </svg>
