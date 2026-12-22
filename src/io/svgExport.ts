@@ -1,7 +1,8 @@
+import { getStrokeRenderData, getStrokesBounds } from '../drawing/inkEngine';
 import { computeLayout } from '../layout/engine';
 import { computeBranchPath, computeConnectionPath } from '../layout/geometry';
 import { measureNode } from '../layout/measure';
-import { getFontPresetById } from '../model/defaults';
+import { getFontPresetById, resolveInkToneColor } from '../model/defaults';
 import { computeTaskProgress } from '../model/graph';
 import { MindDocument, ThemeDefinition } from '../model/types';
 import { getContrastInk } from '../utils/colorContrast';
@@ -17,11 +18,27 @@ function escapeXml(value: string): string {
 export function exportToSvg(doc: MindDocument, theme: ThemeDefinition): string {
   const layout = computeLayout(doc, theme);
   const fontPreset = getFontPresetById(doc.fontPreset);
+  const strokes = doc.strokes ?? [];
+  const strokesBounds = getStrokesBounds(strokes);
+
+  const rawMinX = strokesBounds
+    ? Math.min(layout.bounds.minX, strokesBounds.minX)
+    : layout.bounds.minX;
+  const rawMinY = strokesBounds
+    ? Math.min(layout.bounds.minY, strokesBounds.minY)
+    : layout.bounds.minY;
+  const rawMaxX = strokesBounds
+    ? Math.max(layout.bounds.maxX, strokesBounds.maxX)
+    : layout.bounds.maxX;
+  const rawMaxY = strokesBounds
+    ? Math.max(layout.bounds.maxY, strokesBounds.maxY)
+    : layout.bounds.maxY;
+
   const pad = 64;
-  const minX = Math.floor(layout.bounds.minX - pad);
-  const minY = Math.floor(layout.bounds.minY - pad);
-  const width = Math.ceil(layout.bounds.width + pad * 2);
-  const height = Math.ceil(layout.bounds.height + pad * 2);
+  const minX = Math.floor(rawMinX - pad);
+  const minY = Math.floor(rawMinY - pad);
+  const width = Math.ceil(rawMaxX - rawMinX + pad * 2);
+  const height = Math.ceil(rawMaxY - rawMinY + pad * 2);
 
   const branchParts: string[] = [];
   for (const branch of layout.branches) {
@@ -33,7 +50,7 @@ export function exportToSvg(doc: MindDocument, theme: ThemeDefinition): string {
           ? ' stroke-dasharray="2 4"'
           : '';
     if (shape.kind === 'fill') {
-      branchParts.push(`<path d="${shape.d}" fill="${branch.color}" opacity="0.92" />`);
+      branchParts.push(`<path d="${shape.d}" fill="${branch.color}" opacity="0.94" />`);
     } else {
       branchParts.push(
         `<path d="${shape.d}" fill="none" stroke="${branch.color}" stroke-width="${shape.strokeWidth.toFixed(1)}" stroke-linecap="round" stroke-linejoin="round"${dash} />`,
@@ -61,12 +78,12 @@ export function exportToSvg(doc: MindDocument, theme: ThemeDefinition): string {
       conn.arrowHead === 'both' ? ` marker-start="url(#${markerId})"` : '';
 
     connParts.push(
-      `<path d="${geom.d}" fill="none" stroke="${color}" stroke-width="1.8"${dash}${markerEnd}${markerStart} />`,
+      `<path d="${geom.d}" fill="none" stroke="${color}" stroke-width="1.6"${dash}${markerEnd}${markerStart} />`,
     );
     if (conn.label) {
       const lw = conn.label.length * 6.8 + 18;
       connParts.push(
-        `<rect x="${(geom.midpoint.x - lw / 2).toFixed(1)}" y="${(geom.midpoint.y - 11).toFixed(1)}" width="${lw.toFixed(1)}" height="22" rx="11" fill="${theme.surfaceElevated}" stroke="${theme.borderStrong}" stroke-width="1" />`,
+        `<rect x="${(geom.midpoint.x - lw / 2).toFixed(1)}" y="${(geom.midpoint.y - 11).toFixed(1)}" width="${lw.toFixed(1)}" height="22" rx="0" fill="${theme.canvasBg}" stroke="${theme.borderStrong}" stroke-width="1" />`,
       );
       connParts.push(
         `<text x="${geom.midpoint.x.toFixed(1)}" y="${(geom.midpoint.y + 4).toFixed(1)}" text-anchor="middle" font-size="11" font-family="${escapeXml(fontPreset.nodeFont)}" fill="${theme.textPrimary}">${escapeXml(conn.label)}</text>`,
@@ -80,7 +97,7 @@ export function exportToSvg(doc: MindDocument, theme: ThemeDefinition): string {
     const node = doc.nodes[ln.id];
     if (!node) continue;
     const m = measureNode(doc, node, ln.depth);
-    const shape = node.style?.shape ?? 'rounded';
+    const shape = node.style?.shape ?? 'rectangle';
 
     const fill =
       node.style?.fillColor ?? (ln.depth === 0 ? theme.rootFill : theme.nodeFill);
@@ -94,7 +111,7 @@ export function exportToSvg(doc: MindDocument, theme: ThemeDefinition): string {
       if (doc.defaultLayout === 'vertical-down') {
         const uy = ln.y + ln.height - 1.75;
         nodeParts.push(
-          `<line x1="${ln.x.toFixed(1)}" y1="${uy.toFixed(1)}" x2="${(ln.x + ln.width).toFixed(1)}" y2="${uy.toFixed(1)}" stroke="${ln.branchColor}" stroke-width="2.8" stroke-linecap="round" />`,
+          `<line x1="${ln.x.toFixed(1)}" y1="${uy.toFixed(1)}" x2="${(ln.x + ln.width).toFixed(1)}" y2="${uy.toFixed(1)}" stroke="${ln.branchColor}" stroke-width="2.2" stroke-linecap="round" />`,
         );
       }
     } else if (shape === 'diamond') {
@@ -106,15 +123,14 @@ export function exportToSvg(doc: MindDocument, theme: ThemeDefinition): string {
       );
     } else {
       const rx =
-        shape === 'pill' || (doc.mapSkin === 'tinted-pills' && ln.depth > 0 && !node.style?.shape)
+        shape === 'pill'
           ? Math.round(ln.height / 2)
-          : shape === 'rectangle' || (doc.mapSkin === 'wireframe' && !node.style?.shape)
-            ? 4
-            : ln.depth === 0
-              ? 12
-              : 8;
+          : shape === 'rounded' && node.style?.shape === 'rounded'
+            ? 3
+            : 0;
+      const dashAttr = doc.mapSkin === 'wireframe' && !node.style?.shape ? ' stroke-dasharray="4 3"' : '';
       nodeParts.push(
-        `<rect x="${ln.x.toFixed(1)}" y="${ln.y.toFixed(1)}" width="${ln.width.toFixed(1)}" height="${ln.height.toFixed(1)}" rx="${rx}" fill="${fill}" stroke="${stroke}" stroke-width="${ln.depth === 0 ? 1.5 : 1}" />`,
+        `<rect x="${ln.x.toFixed(1)}" y="${ln.y.toFixed(1)}" width="${ln.width.toFixed(1)}" height="${ln.height.toFixed(1)}" rx="${rx}" fill="${fill}" stroke="${stroke}" stroke-width="${ln.depth === 0 ? 1.5 : 1}"${dashAttr} />`,
       );
     }
 
@@ -140,7 +156,7 @@ export function exportToSvg(doc: MindDocument, theme: ThemeDefinition): string {
       const fraction = Math.max(0, Math.min(1, progress.completed / progress.total));
       const isComplete = fraction >= 0.999;
       nodeParts.push(
-        `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${r}" fill="${isComplete ? ln.branchColor : 'none'}" stroke="${isComplete ? ln.branchColor : theme.borderStrong}" stroke-width="1.6" />`,
+        `<circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="${r}" fill="${isComplete ? ln.branchColor : 'none'}" stroke="${isComplete ? ln.branchColor : theme.borderStrong}" stroke-width="1.5" />`,
       );
       if (!isComplete && fraction > 0) {
         const circ = 2 * Math.PI * r;
@@ -161,8 +177,9 @@ export function exportToSvg(doc: MindDocument, theme: ThemeDefinition): string {
           : Boolean(node.task?.completed);
       const bx = ln.x + 12;
       const by = ln.y + ln.height / 2 - 6;
+      const boxRx = doc.taskOptions?.checkboxStyle === 'circle' ? 6 : 0;
       nodeParts.push(
-        `<rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="12" height="12" rx="6" fill="${isDone ? ln.branchColor : 'none'}" stroke="${isDone ? ln.branchColor : theme.textMuted}" stroke-width="1.4" />`,
+        `<rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="12" height="12" rx="${boxRx}" fill="${isDone ? ln.branchColor : 'none'}" stroke="${isDone ? ln.branchColor : theme.borderStrong}" stroke-width="1.3" />`,
       );
       if (isDone) {
         const cx = bx + 6;
@@ -196,26 +213,73 @@ export function exportToSvg(doc: MindDocument, theme: ThemeDefinition): string {
     });
   }
 
-  const cosmosDef =
-    doc.canvasBackground === 'cosmos'
-      ? `\n    <radialGradient id="mf-cosmos-glow" cx="50%" cy="46%" r="58%">\n      <stop offset="0%" stop-color="${theme.accent}" stop-opacity="${theme.mode === 'dark' ? '0.14' : '0.05'}" />\n      <stop offset="55%" stop-color="${theme.accent}" stop-opacity="${theme.mode === 'dark' ? '0.04' : '0.01'}" />\n      <stop offset="100%" stop-color="${theme.canvasBg}" stop-opacity="0" />\n    </radialGradient>`
-      : '';
-  const cosmosOverlay =
-    doc.canvasBackground === 'cosmos'
-      ? `\n  <rect x="${minX}" y="${minY}" width="${width}" height="${height}" fill="url(#mf-cosmos-glow)" />`
-      : '';
+  // Render freehand pen & paper ink strokes
+  const drawingParts: string[] = [];
+  const orderedStrokes = [
+    ...strokes.filter((s) => s.tool === 'highlighter'),
+    ...strokes.filter((s) => s.tool !== 'highlighter'),
+  ];
+  for (const stroke of orderedStrokes) {
+    const geom = getStrokeRenderData(stroke);
+    if (!geom.d) continue;
+    const color = resolveInkToneColor(stroke.tone, theme, true);
+    if (geom.kind === 'fill') {
+      drawingParts.push(
+        `<path d="${geom.d}" fill="${color}" opacity="${geom.opacity.toFixed(2)}" />`,
+      );
+    } else if (geom.kind === 'pencil') {
+      drawingParts.push(
+        `<path d="${geom.d}" fill="none" stroke="${color}" stroke-width="${geom.strokeWidth.toFixed(2)}" stroke-linecap="round" stroke-linejoin="round" opacity="${geom.opacity.toFixed(2)}" />`,
+      );
+      if (geom.secondaryD) {
+        drawingParts.push(
+          `<path d="${geom.secondaryD}" fill="none" stroke="${color}" stroke-width="${Math.max(0.7, geom.strokeWidth * 0.55).toFixed(2)}" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="1.5 2.4" opacity="${(geom.opacity * 0.52).toFixed(2)}" />`,
+        );
+      }
+    } else if (geom.kind === 'shape') {
+      drawingParts.push(
+        `<path d="${geom.d}" fill="none" stroke="${color}" stroke-width="${geom.strokeWidth.toFixed(2)}" stroke-linecap="${geom.lineCap ?? 'round'}" stroke-linejoin="${geom.lineJoin ?? 'round'}" opacity="${geom.opacity.toFixed(2)}" />`,
+      );
+      if (geom.secondaryD) {
+        drawingParts.push(
+          `<path d="${geom.secondaryD}" fill="none" stroke="${color}" stroke-width="${geom.strokeWidth.toFixed(2)}" stroke-linecap="round" stroke-linejoin="round" opacity="${geom.opacity.toFixed(2)}" />`,
+        );
+      }
+    } else {
+      const blendAttr = geom.isHighlighter
+        ? ` style="mix-blend-mode:${theme.mode === 'dark' ? 'screen' : 'multiply'}"`
+        : '';
+      drawingParts.push(
+        `<path d="${geom.d}" fill="none" stroke="${color}" stroke-width="${geom.strokeWidth.toFixed(2)}" stroke-linecap="${geom.lineCap ?? 'round'}" stroke-linejoin="${geom.lineJoin ?? 'round'}" opacity="${geom.opacity.toFixed(2)}"${blendAttr} />`,
+      );
+    }
+  }
+
+  let surfaceDef = '';
+  let surfaceOverlay = '';
+  if (doc.canvasBackground === 'dots') {
+    surfaceDef = `\n    <pattern id="mf-paper-dots" width="22" height="22" patternUnits="userSpaceOnUse">\n      <circle cx="11" cy="11" r="1" fill="${theme.borderSubtle}" />\n    </pattern>`;
+    surfaceOverlay = `\n  <rect x="${minX}" y="${minY}" width="${width}" height="${height}" fill="url(#mf-paper-dots)" />`;
+  } else if (doc.canvasBackground === 'ruled') {
+    surfaceDef = `\n    <pattern id="mf-paper-ruled" width="28" height="28" patternUnits="userSpaceOnUse">\n      <line x1="0" y1="27.5" x2="28" y2="27.5" stroke="${theme.borderSubtle}" stroke-width="1" />\n    </pattern>`;
+    surfaceOverlay = `\n  <rect x="${minX}" y="${minY}" width="${width}" height="${height}" fill="url(#mf-paper-ruled)" />`;
+  } else if (doc.canvasBackground === 'grid') {
+    surfaceDef = `\n    <pattern id="mf-paper-grid" width="24" height="24" patternUnits="userSpaceOnUse">\n      <path d="M 24 0 L 0 0 0 24" fill="none" stroke="${theme.borderSubtle}" stroke-width="1" />\n    </pattern>`;
+    surfaceOverlay = `\n  <rect x="${minX}" y="${minY}" width="${width}" height="${height}" fill="url(#mf-paper-grid)" />`;
+  }
 
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="${minX} ${minY} ${width} ${height}">`,
     `  <defs>`,
     `    <marker id="${markerId}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">`,
     `      <path d="M 1 1 L 9 5 L 1 9 z" fill="${theme.connectionColor}" />`,
-    `    </marker>${cosmosDef}`,
+    `    </marker>${surfaceDef}`,
     `  </defs>`,
-    `  <rect x="${minX}" y="${minY}" width="${width}" height="${height}" fill="${theme.canvasBg}" />${cosmosOverlay}`,
+    `  <rect x="${minX}" y="${minY}" width="${width}" height="${height}" fill="${theme.canvasBg}" />${surfaceOverlay}`,
     `  <g class="branches">\n    ${branchParts.join('\n    ')}\n  </g>`,
     `  <g class="connections">\n    ${connParts.join('\n    ')}\n  </g>`,
     `  <g class="nodes">\n    ${nodeParts.join('\n    ')}\n  </g>`,
+    `  <g class="drawings">\n    ${drawingParts.join('\n    ')}\n  </g>`,
     `</svg>`,
   ].join('\n');
 }

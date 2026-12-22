@@ -1,7 +1,7 @@
 import { MindDocument } from './types';
 
 export function createSampleDocument(): MindDocument {
-  const now = '2026-12-16T12:00:00.000Z';
+  const now = '2026-12-22T12:00:00.000Z';
 
   return {
     version: 1,
@@ -9,16 +9,19 @@ export function createSampleDocument(): MindDocument {
     title: 'Product Architecture & Q3 Plan',
     createdAt: now,
     updatedAt: now,
-    themeId: 'monochrome',
+    themeId: 'eink-warm',
+    fontPreset: 'literata',
+    mapSkin: 'cards',
+    density: 'balanced',
     defaultLayout: 'horizontal-balanced',
     branchStyle: 'organic',
-    canvasBackground: 'cosmos',
+    canvasBackground: 'blank',
     smartLayout: true,
     roots: ['root_main', 'root_ideas'],
     tags: {
-      tag_core: { id: 'tag_core', name: 'Core', color: '#EF4444' },
-      tag_design: { id: 'tag_design', name: 'Design', color: '#34D399' },
-      tag_ship: { id: 'tag_ship', name: 'Q3 Ship', color: '#F59E0B' },
+      tag_core: { id: 'tag_core', name: 'Core', color: '#B22820' },
+      tag_design: { id: 'tag_design', name: 'Design', color: '#1B1B19' },
+      tag_ship: { id: 'tag_ship', name: 'Q3 Ship', color: '#5E5D58' },
     },
     connections: {
       conn_sync_export: {
@@ -30,6 +33,34 @@ export function createSampleDocument(): MindDocument {
         arrowHead: 'end',
       },
     },
+    // Subtle hand-inked editorial margin annotation demonstrating pen-and-paper drawing
+    strokes: [
+      {
+        id: 'sample_stroke_arrow',
+        tool: 'arrow',
+        tone: 'red',
+        size: 2.2,
+        createdAt: now,
+        points: [
+          { x: -204, y: 326, p: 0.5, t: 0 },
+          { x: -134, y: 344, p: 0.5, t: 180 },
+        ],
+      },
+      {
+        id: 'sample_stroke_underline',
+        tool: 'fountain',
+        tone: 'red',
+        size: 2.4,
+        createdAt: now,
+        points: [
+          { x: -112, y: 406, p: 0.45, t: 0 },
+          { x: -64, y: 409, p: 0.68, t: 45 },
+          { x: -10, y: 407, p: 0.72, t: 95 },
+          { x: 38, y: 404, p: 0.55, t: 145 },
+          { x: 74, y: 402, p: 0.35, t: 190 },
+        ],
+      },
+    ],
     nodes: {
       root_main: {
         id: 'root_main',
@@ -37,7 +68,7 @@ export function createSampleDocument(): MindDocument {
         children: ['b_canvas', 'b_workflow', 'b_platform', 'b_storage'],
         title: 'Product Architecture & Q3 Plan',
         notes:
-          '## MindFlow Studio\n\nLocal-first mind mapping engineered for speed, clarity, and hackability.\n\n- **Tab** to add child node\n- **Enter** to add sibling\n- **⌘K** to open command palette',
+          '## MindFlow E-Ink Studio\n\nLocal-first mind mapping & pen-and-paper sketching.\n\n- **Tab** to add child node\n- **Enter** to add sibling\n- **D** or **⌘⇧D** to draw with fountain pen, pencil, or highlighter\n- **Aa** in the top bar for Warm / Grey / Night paper & e-ink refresh',
         tagIds: ['tag_core'],
         position: { x: 0, y: 0 },
         createdAt: now,
@@ -105,7 +136,7 @@ export function createSampleDocument(): MindDocument {
         side: 'right',
         children: [],
         title: 'Quick Entry outline capture',
-        sticker: '⚡',
+        sticker: '§',
         tagIds: ['tag_ship'],
         createdAt: now,
         updatedAt: now,
@@ -115,7 +146,7 @@ export function createSampleDocument(): MindDocument {
         parentId: 'b_workflow',
         side: 'right',
         children: [],
-        title: 'Synced collapsible Outline sidebar',
+        title: 'Synced collapsible Outline drawer',
         tagIds: [],
         createdAt: now,
         updatedAt: now,
@@ -166,7 +197,7 @@ export function createSampleDocument(): MindDocument {
         parentId: 'root_main',
         side: 'left',
         children: ['n_plugins', 'n_themes'],
-        title: 'Extensibility & Themes',
+        title: 'E-Ink Paper & Extensibility',
         tagIds: ['tag_core'],
         createdAt: now,
         updatedAt: now,
@@ -180,7 +211,7 @@ export function createSampleDocument(): MindDocument {
         notes:
           'Drop `.ts` or `.js` files into your local plugins directory to register commands, exporters, themes, and node actions.',
         tagIds: ['tag_core'],
-        sticker: '◈',
+        sticker: '¶',
         createdAt: now,
         updatedAt: now,
       },
@@ -189,7 +220,7 @@ export function createSampleDocument(): MindDocument {
         parentId: 'b_platform',
         side: 'left',
         children: [],
-        title: '6 curated themes + custom themes',
+        title: 'Warm, Grey & Night e-ink paper',
         tagIds: ['tag_design'],
         createdAt: now,
         updatedAt: now,
@@ -232,8 +263,8 @@ export function createSampleDocument(): MindDocument {
         children: ['i_mermaid', 'i_pdf'],
         title: 'Quick Ideas',
         tagIds: [],
-        position: { x: -80, y: 295 },
-        style: { shape: 'pill', fontWeight: 'semibold', fontSize: 15 },
+        position: { x: -80, y: 340 },
+        style: { shape: 'rectangle', fontWeight: 'semibold', fontSize: 15 },
         createdAt: now,
         updatedAt: now,
       },

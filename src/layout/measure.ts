@@ -173,7 +173,7 @@ export function measureNode(
   const tagKey = node.tagIds
     .map((tid) => doc.tags[tid]?.name ?? tid)
     .join(',');
-  const resolvedFontPreset = node.style?.fontPreset ?? doc.fontPreset ?? 'system';
+  const resolvedFontPreset = node.style?.fontPreset ?? doc.fontPreset ?? 'literata';
   const cacheKey = `${depth}|${resolvedFontPreset}|${isUnderline ? 'u' : doc.mapSkin ?? 'cards'}|${hasProgressWidget ? progressStyle : '0'}|${extra.decoratorCount ?? 0}|${tagKey}`;
 
   let perNode = nodeMeasureCache.get(node);
@@ -196,7 +196,7 @@ export function measureNode(
               : 500;
   const fontPreset = getFontPresetById(resolvedFontPreset);
   const fontFamily = depth === 0 ? fontPreset.rootFont : fontPreset.nodeFont;
-  const isMono = resolvedFontPreset === 'mono' || resolvedFontPreset === 'typewriter';
+  const isMono = resolvedFontPreset === 'ibm-mono' || resolvedFontPreset === 'typewriter';
 
   const hasOwnTask = Boolean(node.task?.enabled);
   const showInlineProgress = hasProgressWidget;
@@ -225,24 +225,26 @@ export function measureNode(
 
   const measure = (s: string) => measureTextPx(s, fontSize, fontWeight, fontFamily, isMono);
   const { lines, maxWidthPx } = wrapTextLinesByPx(node.title, maxTextWidth, measure);
-  const textWidth = Math.ceil(maxWidthPx) + 6;
+  const textWidth = Math.ceil(maxWidthPx) + 12;
 
-  const minWidth = depth === 0 ? 112 : isUnderline ? 40 : 68;
+  const minWidth = depth === 0 ? 116 : isUnderline ? 44 : 74;
   let width = customWidth
     ? Math.max(minWidth, Math.max(customWidth, widgetWidth + horizPadding + 28))
     : Math.max(minWidth, Math.min(340, textWidth + horizPadding + widgetWidth));
 
-  const lineHeight = Math.round(fontSize * (isUnderline ? 1.32 : 1.38));
-  let height = lines.length * lineHeight + (depth === 0 ? 20 : isUnderline ? 12 : 14);
+  const lineHeight = isUnderline
+    ? Math.round(fontSize * 1.38)
+    : Math.ceil(fontSize * 1.48);
+  let height = lines.length * lineHeight + (depth === 0 ? 28 : isUnderline ? 14 : 20);
 
   if (node.tagIds.length > 0) {
-    height += isUnderline ? 19 : 20;
+    height += isUnderline ? 22 : 24;
     if (!customWidth) {
       const tagRowW = node.tagIds.reduce((sum, tid) => {
         const name = doc.tags[tid]?.name ?? 'Tag';
-        return sum + Math.ceil(name.length * 6.5) + 22;
+        return sum + Math.ceil(name.length * 7) + 24;
       }, 0);
-      width = Math.max(width, Math.min(320, tagRowW + (isUnderline ? 10 : 24)));
+      width = Math.max(width, Math.min(320, tagRowW + (isUnderline ? 12 : 26)));
     }
   }
 

@@ -1,5 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { MindCanvas } from './components/canvas/MindCanvas';
+import { EInkSettingsPopover } from './components/chrome/EInkSettingsPopover';
+import { StatusBar } from './components/chrome/StatusBar';
 import { TitleBar } from './components/chrome/TitleBar';
 import { ToastHost } from './components/chrome/ToastHost';
 import { InspectorPanel } from './components/inspector/InspectorPanel';
@@ -52,13 +54,26 @@ export const App: React.FC = () => {
   const leftSidebarOpen = useMindStore((s) => s.leftSidebarOpen);
   const rightInspectorOpen = useMindStore((s) => s.rightInspectorOpen);
   const motionMode = useMindStore((s) => s.motionMode);
+  const einkSettings = useMindStore((s) => s.einkSettings);
+  const einkFlashNonce = useMindStore((s) => s.einkFlashNonce);
   const [recoveryReady, setRecoveryReady] = useState(false);
+  const [activeFlashKey, setActiveFlashKey] = useState<number | null>(null);
   const wasDirtyRef = useRef(false);
 
   const theme = useMemo(
     () => getThemeById(doc.themeId, pluginSnap.themes),
     [doc.themeId, pluginSnap.themes],
   );
+
+  // Authentic brief e-ink waveform negative refresh flash
+  useEffect(() => {
+    if (einkFlashNonce <= 0) return;
+    setActiveFlashKey(einkFlashNonce);
+    const timer = window.setTimeout(() => {
+      setActiveFlashKey((curr) => (curr === einkFlashNonce ? null : curr));
+    }, 220);
+    return () => window.clearTimeout(timer);
+  }, [einkFlashNonce]);
 
   // Restore any unsaved draft or pre-update session on startup
   useEffect(() => {
@@ -372,9 +387,23 @@ export const App: React.FC = () => {
           if (nid) s.startConnecting(nid);
           return;
         }
+        if (key === 'd' && e.shiftKey) {
+          e.preventDefault();
+          s.setCanvasMode(s.canvasMode === 'draw' ? 'map' : 'draw');
+          return;
+        }
+        if (key === 'm' && e.shiftKey) {
+          e.preventDefault();
+          s.toggleMinimap();
+          return;
+        }
         if (key === 'd') {
           e.preventDefault();
-          s.duplicateSelected();
+          if (s.canvasMode === 'draw' && s.selectedStrokeIds.length > 0) {
+            s.duplicateStrokes(s.selectedStrokeIds);
+          } else {
+            s.duplicateSelected();
+          }
           return;
         }
         if (key === 'c') {
@@ -409,7 +438,9 @@ export const App: React.FC = () => {
       }
 
       if (e.key === 'Escape') {
-        if (s.connectingFromNodeId) {
+        if (s.einkSettingsOpen) {
+          s.setEInkSettingsOpen(false);
+        } else if (s.connectingFromNodeId) {
           s.cancelConnecting();
         } else if (s.notePopoverNodeId) {
           s.setNotePopoverNodeId(null);
@@ -417,14 +448,108 @@ export const App: React.FC = () => {
           s.setSearchOpen(false);
         } else if (s.shortcutsOpen) {
           s.setShortcutsOpen(false);
+        } else if (s.canvasMode === 'draw') {
+          if (s.selectedStrokeIds.length > 0) {
+            s.selectStrokes([]);
+          } else {
+            s.setCanvasMode('map');
+          }
         } else {
           s.clearSelection();
         }
         return;
       }
 
+      const modalOpen =
+        s.commandPaletteOpen ||
+        s.quickEntryOpen ||
+        s.shortcutsOpen ||
+        s.updateModalOpen ||
+        s.searchOpen;
+
+      // Dedicated single-key Pen & Paper shortcuts while in Draw mode
+      if (s.canvasMode === 'draw' && !modalOpen && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        const lower = e.key.toLowerCase();
+        if (e.key === 'Backspace' || e.key === 'Delete') {
+          if (s.selectedStrokeIds.length > 0) {
+            e.preventDefault();
+            s.deleteStrokes(s.selectedStrokeIds, true);
+          }
+          return;
+        }
+        if (lower === 'v' || lower === 'd') {
+          e.preventDefault();
+          s.setCanvasMode('map');
+          return;
+        }
+        if (lower === 'p') {
+          e.preventDefault();
+          s.setDrawingTool('fountain');
+          return;
+        }
+        if (lower === 'n') {
+          e.preventDefault();
+          s.setDrawingTool('fineliner');
+          return;
+        }
+        if (lower === 'c') {
+          e.preventDefault();
+          s.setDrawingTool('pencil');
+          return;
+        }
+        if (lower === 'h') {
+          e.preventDefault();
+          s.setDrawingTool('highlighter');
+          return;
+        }
+        if (lower === 'l') {
+          e.preventDefault();
+          s.setDrawingTool('arrow');
+          return;
+        }
+        if (lower === 's') {
+          e.preventDefault();
+          s.setDrawingTool('lasso');
+          return;
+        }
+        if (lower === 'e') {
+          e.preventDefault();
+          s.setDrawingTool('eraser');
+          return;
+        }
+        return;
+      }
+
       const activeId = s.selectedNodeIds[0];
-      if (!activeId) return;
+      if (!activeId) {
+        // When no node is selected on blank paper, single-key shortcuts enter Draw tools cleanly
+        if (!modalOpen && !e.metaKey && !e.ctrlKey && !e.altKey) {
+          const lower = e.key.toLowerCase();
+          if (lower === 'd') {
+            e.preventDefault();
+            s.setCanvasMode('draw');
+          } else if (lower === 'p') {
+            e.preventDefault();
+            s.setDrawingTool('fountain');
+          } else if (lower === 'n') {
+            e.preventDefault();
+            s.setDrawingTool('fineliner');
+          } else if (lower === 'c') {
+            e.preventDefault();
+            s.setDrawingTool('pencil');
+          } else if (lower === 'h') {
+            e.preventDefault();
+            s.setDrawingTool('highlighter');
+          } else if (lower === 's') {
+            e.preventDefault();
+            s.setDrawingTool('lasso');
+          } else if (lower === 'e') {
+            e.preventDefault();
+            s.setDrawingTool('eraser');
+          }
+        }
+        return;
+      }
 
       if (e.key === 'Tab') {
         e.preventDefault();
@@ -536,7 +661,7 @@ export const App: React.FC = () => {
         return;
       }
 
-      // Type-to-edit: start typing directly on a single selected node (Whimsical / MindNode flow)
+      // Type-to-edit: start typing directly on a single selected node
       if (
         s.selectedNodeIds.length === 1 &&
         !s.commandPaletteOpen &&
@@ -544,6 +669,7 @@ export const App: React.FC = () => {
         !s.shortcutsOpen &&
         !s.updateModalOpen &&
         !s.searchOpen &&
+        !s.einkSettingsOpen &&
         !s.connectingFromNodeId &&
         e.key.length === 1 &&
         !e.metaKey &&
@@ -576,7 +702,8 @@ export const App: React.FC = () => {
       data-mode={theme.mode}
       data-skin={doc.mapSkin ?? 'cards'}
       data-motion={motionMode}
-      style={themeToCssVariables(theme, doc.fontPreset)}
+      data-editorial-red={einkSettings.editorialAccent ? 'on' : 'off'}
+      style={themeToCssVariables(theme, doc.fontPreset, einkSettings)}
     >
       <TitleBar />
       <main className="mf-workspace">
@@ -587,12 +714,23 @@ export const App: React.FC = () => {
         </div>
         {rightInspectorOpen && <InspectorPanel />}
       </main>
+      <StatusBar />
 
+      <EInkSettingsPopover />
       <CommandPalette />
       <QuickEntryModal />
       <ShortcutsModal />
       <UpdateModal />
       <ToastHost />
+
+      {activeFlashKey !== null && (
+        <div
+          key={activeFlashKey}
+          className="mf-eink-flash"
+          data-testid="eink-flash-overlay"
+          aria-hidden="true"
+        />
+      )}
     </div>
   );
 };

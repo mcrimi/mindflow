@@ -6,7 +6,7 @@ export type LayoutMode =
 
 export type BranchStyle = 'organic' | 'orthogonal' | 'straight';
 
-export type CanvasBackground = 'clean' | 'dots' | 'cosmos';
+export type CanvasBackground = 'blank' | 'dots' | 'ruled' | 'grid';
 
 export type NodeShape = 'rounded' | 'pill' | 'underline' | 'rectangle' | 'diamond';
 
@@ -17,18 +17,13 @@ export type FontWeight = 'normal' | 'medium' | 'semibold' | 'bold';
 export type Side = 'left' | 'right';
 
 export type FontPreset =
-  | 'system'
-  | 'geometric'
-  | 'condensed'
-  | 'humanist'
-  | 'optima'
-  | 'rounded'
-  | 'editorial'
-  | 'baskerville'
+  | 'literata'
+  | 'garamond'
+  | 'charter'
+  | 'source-sans'
+  | 'ibm-mono'
   | 'editorial-pair'
-  | 'didot-pair'
-  | 'slab'
-  | 'mono'
+  | 'baskerville'
   | 'typewriter'
   | 'handwritten';
 
@@ -45,6 +40,50 @@ export type TaskStatus = 'todo' | 'in-progress' | 'done' | 'cancelled';
 export type ProgressStyle = 'ring' | 'pie' | 'pill' | 'bar';
 
 export type MotionMode = 'snappy' | 'expressive' | 'reduced';
+
+export type EInkRefreshMode = 'frequent' | 'subtle' | 'off';
+
+export type EInkTextScale = 'small' | 'medium' | 'large';
+
+export interface EInkSettings {
+  refreshMode: EInkRefreshMode;
+  ghosting: boolean;
+  paperGrain: boolean;
+  editorialAccent: boolean;
+  textScale: EInkTextScale;
+}
+
+export type CanvasMode = 'map' | 'draw';
+
+export type StrokeTool =
+  | 'fountain'
+  | 'fineliner'
+  | 'pencil'
+  | 'highlighter'
+  | 'line'
+  | 'arrow'
+  | 'rectangle'
+  | 'ellipse';
+
+export type DrawingTool = StrokeTool | 'lasso' | 'eraser';
+
+export type InkTone = 'ink' | 'graphite' | 'light' | 'red';
+
+export interface StrokePoint {
+  x: number;
+  y: number;
+  p: number;
+  t: number;
+}
+
+export interface DrawingStroke {
+  id: string;
+  tool: StrokeTool;
+  tone: InkTone;
+  size: number;
+  points: StrokePoint[];
+  createdAt: string;
+}
 
 export interface TaskOptions {
   checkboxStyle?: CheckboxStyle;
@@ -152,6 +191,7 @@ export interface MindDocument {
   nodes: Record<string, MindNode>;
   connections: Record<string, CrossConnection>;
   tags: Record<string, VisualTag>;
+  strokes?: DrawingStroke[];
   viewport?: ViewportState;
   metadata?: Record<string, unknown>;
 }
@@ -169,6 +209,8 @@ export interface ThemeDefinition {
   textSecondary: string;
   textMuted: string;
   accent: string;
+  editorialAccent?: string;
+  flashColor?: string;
   rootFill: string;
   rootText: string;
   rootBorder: string;

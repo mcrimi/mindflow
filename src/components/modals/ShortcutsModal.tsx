@@ -19,15 +19,30 @@ const SHORTCUT_GROUPS = [
     ],
   },
   {
-    title: 'Canvas & Productivity',
+    title: 'Pen & Paper Drawing',
+    items: [
+      ['Toggle Draw Mode', 'D'],
+      ['Return to Map Mode', 'V / Esc'],
+      ['Fountain Pen / Fineliner', 'P / N'],
+      ['Graphite Pencil / Highlighter', 'C / H'],
+      ['Line / Arrow / Box / Oval', 'L'],
+      ['Ink Lasso / Stroke Eraser', 'S / E'],
+      ['Snap Shape Angles / 1:1', '⇧ + Drag'],
+      ['Pan While Drawing', 'Space + Drag'],
+      ['Delete Selected Ink', '⌫'],
+      ['Undo / Redo Stroke', '⌘ Z / ⌘ ⇧ Z'],
+    ],
+  },
+  {
+    title: 'E-Ink Studio & Views',
     items: [
       ['Command Palette', '⌘ K'],
       ['Quick Entry Outline', '⌘ ⇧ E'],
       ['Focus Mode', '⌘ ⇧ F'],
+      ['Outline / Inspector Drawer', '⌘ ⇧ 1 / ⌘ ⇧ 2'],
       ['Find in Map', '⌘ F'],
       ['Fit Map to Screen', '⌘ 0'],
       ['Reorganize Layout', '⌘ ⌥ L'],
-      ['Pan Canvas', 'Space + Drag / Wheel'],
       ['Zoom Around Cursor', '⌘ + Scroll'],
     ],
   },
@@ -43,7 +58,7 @@ export const ShortcutsModal: React.FC = () => {
     <div className="mf-modal-backdrop" onMouseDown={() => setOpen(false)}>
       <div
         className="mf-modal-card"
-        style={{ width: 620 }}
+        style={{ width: 'min(760px, 94vw)' }}
         onMouseDown={(e) => e.stopPropagation()}
       >
         <div
@@ -51,8 +66,10 @@ export const ShortcutsModal: React.FC = () => {
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            padding: '12px 16px',
-            borderBottom: '1px solid var(--border-subtle)',
+            padding: '10px 14px',
+            borderBottom: '1px solid var(--ink)',
+            fontFamily: 'var(--font-serif)',
+            fontSize: 15,
             fontWeight: 600,
           }}
         >
@@ -64,18 +81,25 @@ export const ShortcutsModal: React.FC = () => {
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: '1fr 1fr',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
             gap: 20,
-            padding: 18,
+            padding: 16,
             overflowY: 'auto',
           }}
         >
           {SHORTCUT_GROUPS.map((grp) => (
             <div key={grp.title}>
-              <div className="mf-insp-label" style={{ marginBottom: 10 }}>
+              <div
+                className="mf-insp-label"
+                style={{
+                  marginBottom: 10,
+                  paddingBottom: 5,
+                  borderBottom: '1px solid var(--line)',
+                }}
+              >
                 {grp.title}
               </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
                 {grp.items.map(([label, keys]) => (
                   <div
                     key={label}
@@ -83,10 +107,11 @@ export const ShortcutsModal: React.FC = () => {
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'space-between',
-                      fontSize: 12.5,
+                      gap: 8,
+                      fontSize: 12,
                     }}
                   >
-                    <span style={{ color: 'var(--text-secondary)' }}>{label}</span>
+                    <span style={{ color: 'var(--ink-2)' }}>{label}</span>
                     <kbd className="kbd">{keys}</kbd>
                   </div>
                 ))}

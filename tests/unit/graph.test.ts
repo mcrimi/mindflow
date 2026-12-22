@@ -295,19 +295,19 @@ describe('model/graph', () => {
     doc = tagRes.doc;
 
     const styled = updateNodes(doc, [a.nodeId, b.nodeId], {
-      style: { shape: 'pill', branchColor: '#F8FAFC', fontPreset: 'geometric' },
+      style: { shape: 'pill', branchColor: '#1B1B19', fontPreset: 'garamond' },
     });
     expect(styled.nodes[a.nodeId].style).toEqual({
       width: 140,
       shape: 'pill',
-      branchColor: '#F8FAFC',
-      fontPreset: 'geometric',
+      branchColor: '#1B1B19',
+      fontPreset: 'garamond',
     });
     expect(styled.nodes[b.nodeId].style).toEqual({
       textAlign: 'left',
       shape: 'pill',
-      branchColor: '#F8FAFC',
-      fontPreset: 'geometric',
+      branchColor: '#1B1B19',
+      fontPreset: 'garamond',
     });
 
     const reset = updateNodes(
@@ -357,14 +357,14 @@ describe('model/graph', () => {
     doc = updateNodes(branch.doc, [branch.nodeId], {
       style: {
         shape: 'pill',
-        fillColor: '#172554',
-        textColor: '#F8FAFC',
-        fontPreset: 'geometric',
+        fillColor: '#1B1B19',
+        textColor: '#ECEBE6',
+        fontPreset: 'garamond',
         fontSize: 16,
         fontWeight: 'bold',
         textAlign: 'left',
         branchStroke: 'dashed',
-        branchColor: '#38BDF8',
+        branchColor: '#B22820',
         width: 260,
       },
     });
@@ -372,15 +372,15 @@ describe('model/graph', () => {
     const child = addChildNode(doc, branch.nodeId, { title: 'Inherited Child' });
     expect(child.doc.nodes[child.nodeId].style).toEqual({
       shape: 'pill',
-      fillColor: '#172554',
-      textColor: '#F8FAFC',
-      fontPreset: 'geometric',
+      fillColor: '#1B1B19',
+      textColor: '#ECEBE6',
+      fontPreset: 'garamond',
       fontSize: 16,
       fontWeight: 'bold',
       textAlign: 'left',
       branchStroke: 'dashed',
     });
-    expect(getBranchColor(child.doc, child.nodeId, BUILTIN_THEMES[0])).toBe('#38BDF8');
+    expect(getBranchColor(child.doc, child.nodeId, BUILTIN_THEMES[0])).toBe('#B22820');
 
     // Sibling added under the same styled parent also inherits parent style
     const sib = addSiblingNode(child.doc, child.nodeId, { title: 'Inherited Sibling' });
@@ -392,7 +392,7 @@ describe('model/graph', () => {
       style: { shape: 'rectangle' },
     });
     expect(overridden.doc.nodes[overridden.nodeId].style?.shape).toBe('rectangle');
-    expect(overridden.doc.nodes[overridden.nodeId].style?.fontPreset).toBe('geometric');
+    expect(overridden.doc.nodes[overridden.nodeId].style?.fontPreset).toBe('garamond');
 
     // applyStyleToSubtree propagates a parent's updated style to existing children
     const restyledParent = updateNodes(overridden.doc, [branch.nodeId], {

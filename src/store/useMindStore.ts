@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { createEmptyDocument } from '../model/defaults';
+import { DEFAULT_EINK_SETTINGS, createEmptyDocument, createId } from '../model/defaults';
 import {
   addChildNode,
   addConnection,
@@ -34,8 +34,13 @@ import { createSampleDocument } from '../model/sampleDocument';
 import {
   BranchStyle,
   CanvasBackground,
+  CanvasMode,
   CrossConnection,
+  DrawingStroke,
+  DrawingTool,
+  EInkSettings,
   FontPreset,
+  InkTone,
   LayoutMode,
   MapStyleSkin,
   MindDocument,
@@ -105,10 +110,23 @@ export interface MindStoreState {
   updateModalOpen: boolean;
   updateAvailableCount: number;
   notePopoverNodeId: string | null;
+  einkSettingsOpen: boolean;
   toasts: ToastItem[];
 
   motionMode: MotionMode;
   soundEnabled: boolean;
+
+  // E-Ink display settings & refresh physics
+  einkSettings: EInkSettings;
+  einkFlashNonce: number;
+  einkGhostNonce: number;
+
+  // Pen & paper freehand drawing state
+  canvasMode: CanvasMode;
+  drawingTool: DrawingTool;
+  drawingTone: InkTone;
+  drawingSize: number;
+  selectedStrokeIds: string[];
 
   // Lifecycle & document mutations
   setDocument: (doc: MindDocument, options?: { filePath?: string | null; resetHistory?: boolean; dirty?: boolean }) => void;
@@ -196,6 +214,27 @@ export interface MindStoreState {
   setCanvasBackground: (bg: CanvasBackground) => void;
   setDocumentTitle: (title: string, recordHistory?: boolean) => void;
 
+  // Drawing actions
+  setCanvasMode: (mode: CanvasMode) => void;
+  setDrawingTool: (tool: DrawingTool) => void;
+  setDrawingTone: (tone: InkTone) => void;
+  setDrawingSize: (size: number) => void;
+  selectStrokes: (strokeIds: string[]) => void;
+  addStroke: (
+    stroke: Omit<DrawingStroke, 'id' | 'createdAt'> & { id?: string; createdAt?: string },
+    recordHistory?: boolean,
+  ) => string;
+  deleteStrokes: (strokeIds: string[], recordHistory?: boolean) => void;
+  moveStrokes: (strokeIds: string[], dx: number, dy: number, recordHistory?: boolean) => void;
+  recolorStrokes: (strokeIds: string[], tone: InkTone) => void;
+  duplicateStrokes: (strokeIds: string[]) => string[];
+  clearStrokes: () => void;
+
+  // E-Ink display settings & refresh
+  setEInkSettingsOpen: (open: boolean) => void;
+  updateEInkSettings: (patch: Partial<EInkSettings>) => void;
+  triggerEInkRefresh: (kind?: 'major' | 'minor' | 'manual') => void;
+
   // Selection & editing
   selectNodes: (nodeIds: string[], append?: boolean) => void;
   selectConnection: (connectionId: string | null) => void;
@@ -266,28 +305,66 @@ function loadRecentFiles(): string[] {
 }
 
 function loadUserPrefs(): { motionMode: MotionMode; soundEnabled: boolean } {
-  const prefersReduced =
-    typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   try {
     const raw = localStorage.getItem('mindflow.prefs');
     if (!raw) {
-      return { motionMode: prefersReduced ? 'reduced' : 'snappy', soundEnabled: false };
+      return { motionMode: 'reduced', soundEnabled: false };
     }
     const parsed = JSON.parse(raw) as Partial<{ motionMode: MotionMode; soundEnabled: boolean }>;
     return {
-      motionMode: parsed.motionMode ?? (prefersReduced ? 'reduced' : 'snappy'),
+      motionMode: parsed.motionMode ?? 'reduced',
       soundEnabled: Boolean(parsed.soundEnabled),
     };
   } catch {
-    return { motionMode: prefersReduced ? 'reduced' : 'snappy', soundEnabled: false };
+    return { motionMode: 'reduced', soundEnabled: false };
   }
 }
 
 function persistUserPrefs(prefs: { motionMode: MotionMode; soundEnabled: boolean }): void {
   try {
     localStorage.setItem('mindflow.prefs', JSON.stringify(prefs));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function loadEInkSettings(): EInkSettings {
+  try {
+    const raw = localStorage.getItem('mindflow.eink');
+    if (!raw) return { ...DEFAULT_EINK_SETTINGS };
+    const parsed = JSON.parse(raw) as Partial<EInkSettings>;
+    return {
+      refreshMode:
+        parsed.refreshMode === 'frequent' ||
+        parsed.refreshMode === 'subtle' ||
+        parsed.refreshMode === 'off'
+          ? parsed.refreshMode
+          : DEFAULT_EINK_SETTINGS.refreshMode,
+      ghosting:
+        typeof parsed.ghosting === 'boolean' ? parsed.ghosting : DEFAULT_EINK_SETTINGS.ghosting,
+      paperGrain:
+        typeof parsed.paperGrain === 'boolean'
+          ? parsed.paperGrain
+          : DEFAULT_EINK_SETTINGS.paperGrain,
+      editorialAccent:
+        typeof parsed.editorialAccent === 'boolean'
+          ? parsed.editorialAccent
+          : DEFAULT_EINK_SETTINGS.editorialAccent,
+      textScale:
+        parsed.textScale === 'small' ||
+        parsed.textScale === 'medium' ||
+        parsed.textScale === 'large'
+          ? parsed.textScale
+          : DEFAULT_EINK_SETTINGS.textScale,
+    };
+  } catch {
+    return { ...DEFAULT_EINK_SETTINGS };
+  }
+}
+
+function persistEInkSettings(settings: EInkSettings): void {
+  try {
+    localStorage.setItem('mindflow.eink', JSON.stringify(settings));
   } catch {
     // ignore storage errors
   }
@@ -322,6 +399,7 @@ function dispatchEnsureVisible(nodeId: string): void {
 
 const initialDoc = createSampleDocument();
 const initialPrefs = loadUserPrefs();
+const initialEInk = loadEInkSettings();
 
 export const useMindStore = create<MindStoreState>((set, get) => ({
   document: initialDoc,
@@ -351,19 +429,30 @@ export const useMindStore = create<MindStoreState>((set, get) => ({
   searchMatchIds: [],
   searchActiveIndex: 0,
 
-  leftSidebarOpen: true,
-  rightInspectorOpen: true,
-  minimapOpen: true,
+  leftSidebarOpen: false,
+  rightInspectorOpen: false,
+  minimapOpen: false,
   commandPaletteOpen: false,
   quickEntryOpen: false,
   shortcutsOpen: false,
   updateModalOpen: false,
   updateAvailableCount: 0,
   notePopoverNodeId: null,
+  einkSettingsOpen: false,
   toasts: [],
 
   motionMode: initialPrefs.motionMode,
   soundEnabled: initialPrefs.soundEnabled,
+
+  einkSettings: initialEInk,
+  einkFlashNonce: 0,
+  einkGhostNonce: 0,
+
+  canvasMode: 'map',
+  drawingTool: 'fountain',
+  drawingTone: 'ink',
+  drawingSize: 2.6,
+  selectedStrokeIds: [],
 
   setDocument: (doc, options = {}) => {
     const firstRoot = doc.roots[0];
@@ -376,6 +465,7 @@ export const useMindStore = create<MindStoreState>((set, get) => ({
       transactionStartDoc: null,
       selectedNodeIds: firstRoot ? [firstRoot] : [],
       selectedConnectionId: null,
+      selectedStrokeIds: [],
       editingNodeId: null,
       editingInitialTitle: null,
       editingWasNewNode: false,
@@ -385,6 +475,7 @@ export const useMindStore = create<MindStoreState>((set, get) => ({
       activeTagFilterIds: [],
       viewport: doc.viewport ?? { x: 0, y: 0, zoom: 1 },
     });
+    get().triggerEInkRefresh('major');
     pluginRegistry.emit('document:change', doc);
   },
 
@@ -738,6 +829,7 @@ export const useMindStore = create<MindStoreState>((set, get) => ({
 
   toggleNodeFold: (nodeId, forced) => {
     get().mutateDocument((doc) => toggleFold(doc, nodeId, forced));
+    get().triggerEInkRefresh('minor');
     playMicroSound('fold', get().soundEnabled);
   },
 
@@ -938,6 +1030,7 @@ export const useMindStore = create<MindStoreState>((set, get) => ({
       themeId,
       updatedAt: new Date().toISOString(),
     }));
+    get().triggerEInkRefresh('major');
   },
 
   setFontPreset: (fontPreset) => {
@@ -946,6 +1039,7 @@ export const useMindStore = create<MindStoreState>((set, get) => ({
       fontPreset,
       updatedAt: new Date().toISOString(),
     }));
+    get().triggerEInkRefresh('minor');
   },
 
   setMapSkin: (mapSkin) => {
@@ -954,6 +1048,7 @@ export const useMindStore = create<MindStoreState>((set, get) => ({
       mapSkin,
       updatedAt: new Date().toISOString(),
     }));
+    get().triggerEInkRefresh('minor');
   },
 
   setDensity: (density) => {
@@ -978,6 +1073,7 @@ export const useMindStore = create<MindStoreState>((set, get) => ({
       defaultLayout,
       updatedAt: new Date().toISOString(),
     }));
+    get().triggerEInkRefresh('major');
   },
 
   setSmartLayout: (enabled) => {
@@ -1023,6 +1119,176 @@ export const useMindStore = create<MindStoreState>((set, get) => ({
       }),
       { recordHistory },
     );
+  },
+
+  setCanvasMode: (canvasMode) => {
+    const s = get();
+    if (s.editingNodeId && canvasMode === 'draw') {
+      s.finishEditing();
+    }
+    set({
+      canvasMode,
+      connectingFromNodeId: canvasMode === 'draw' ? null : s.connectingFromNodeId,
+      selectedStrokeIds: canvasMode === 'map' ? [] : s.selectedStrokeIds,
+    });
+  },
+
+  setDrawingTool: (drawingTool) => {
+    const s = get();
+    if (s.editingNodeId) {
+      s.finishEditing();
+    }
+    set({
+      canvasMode: 'draw',
+      drawingTool,
+      selectedStrokeIds: drawingTool === 'lasso' ? s.selectedStrokeIds : [],
+    });
+  },
+
+  setDrawingTone: (drawingTone) => set({ drawingTone }),
+
+  setDrawingSize: (drawingSize) =>
+    set({ drawingSize: Math.max(0.8, Math.min(36, drawingSize)) }),
+
+  selectStrokes: (selectedStrokeIds) => set({ selectedStrokeIds }),
+
+  addStroke: (strokeInput, recordHistory = true) => {
+    const id = strokeInput.id ?? createId('stroke');
+    const createdAt = strokeInput.createdAt ?? new Date().toISOString();
+    const stroke: DrawingStroke = {
+      id,
+      tool: strokeInput.tool,
+      tone: strokeInput.tone,
+      size: strokeInput.size,
+      points: strokeInput.points,
+      createdAt,
+    };
+    get().mutateDocument(
+      (doc) => ({
+        ...doc,
+        strokes: [...(doc.strokes ?? []), stroke],
+        updatedAt: new Date().toISOString(),
+      }),
+      { recordHistory },
+    );
+    return id;
+  },
+
+  deleteStrokes: (strokeIds, recordHistory = true) => {
+    if (strokeIds.length === 0) return;
+    const idSet = new Set(strokeIds);
+    get().mutateDocument(
+      (doc) => {
+        const existing = doc.strokes ?? [];
+        const next = existing.filter((st) => !idSet.has(st.id));
+        if (next.length === existing.length) return doc;
+        return {
+          ...doc,
+          strokes: next,
+          updatedAt: new Date().toISOString(),
+        };
+      },
+      { recordHistory },
+    );
+    set((s) => ({
+      selectedStrokeIds: s.selectedStrokeIds.filter((id) => !idSet.has(id)),
+    }));
+  },
+
+  moveStrokes: (strokeIds, dx, dy, recordHistory = true) => {
+    if (strokeIds.length === 0 || (dx === 0 && dy === 0)) return;
+    const idSet = new Set(strokeIds);
+    get().mutateDocument(
+      (doc) => ({
+        ...doc,
+        strokes: (doc.strokes ?? []).map((st) =>
+          idSet.has(st.id)
+            ? {
+                ...st,
+                points: st.points.map((pt) => ({ ...pt, x: pt.x + dx, y: pt.y + dy })),
+              }
+            : st,
+        ),
+        updatedAt: new Date().toISOString(),
+      }),
+      { recordHistory },
+    );
+  },
+
+  recolorStrokes: (strokeIds, tone) => {
+    if (strokeIds.length === 0) return;
+    const idSet = new Set(strokeIds);
+    get().mutateDocument((doc) => ({
+      ...doc,
+      strokes: (doc.strokes ?? []).map((st) =>
+        idSet.has(st.id) ? { ...st, tone } : st,
+      ),
+      updatedAt: new Date().toISOString(),
+    }));
+  },
+
+  duplicateStrokes: (strokeIds) => {
+    if (strokeIds.length === 0) return [];
+    const idSet = new Set(strokeIds);
+    const createdIds: string[] = [];
+    const now = new Date().toISOString();
+    get().mutateDocument((doc) => {
+      const clones: DrawingStroke[] = [];
+      for (const st of doc.strokes ?? []) {
+        if (!idSet.has(st.id)) continue;
+        const newId = createId('stroke');
+        createdIds.push(newId);
+        clones.push({
+          ...st,
+          id: newId,
+          createdAt: now,
+          points: st.points.map((pt) => ({ ...pt, x: pt.x + 22, y: pt.y + 22 })),
+        });
+      }
+      if (clones.length === 0) return doc;
+      return {
+        ...doc,
+        strokes: [...(doc.strokes ?? []), ...clones],
+        updatedAt: now,
+      };
+    });
+    if (createdIds.length > 0) {
+      set({ selectedStrokeIds: createdIds });
+    }
+    return createdIds;
+  },
+
+  clearStrokes: () => {
+    const existing = get().document.strokes ?? [];
+    if (existing.length === 0) return;
+    get().mutateDocument((doc) => ({
+      ...doc,
+      strokes: [],
+      updatedAt: new Date().toISOString(),
+    }));
+    set({ selectedStrokeIds: [] });
+    get().triggerEInkRefresh('minor');
+  },
+
+  setEInkSettingsOpen: (einkSettingsOpen) => set({ einkSettingsOpen }),
+
+  updateEInkSettings: (patch) => {
+    const next = { ...get().einkSettings, ...patch };
+    set({ einkSettings: next });
+    persistEInkSettings(next);
+  },
+
+  triggerEInkRefresh: (kind = 'manual') => {
+    const { einkSettings } = get();
+    const shouldFlash =
+      kind === 'manual' ||
+      (kind === 'major' && einkSettings.refreshMode !== 'off') ||
+      (kind === 'minor' && einkSettings.refreshMode === 'frequent');
+    const shouldGhost = kind !== 'manual' && einkSettings.ghosting;
+    set((s) => ({
+      einkFlashNonce: shouldFlash ? s.einkFlashNonce + 1 : s.einkFlashNonce,
+      einkGhostNonce: shouldGhost ? s.einkGhostNonce + 1 : kind === 'manual' ? 0 : s.einkGhostNonce,
+    }));
   },
 
   selectNodes: (nodeIds, append = false) => {
@@ -1270,8 +1536,10 @@ export const useMindStore = create<MindStoreState>((set, get) => ({
     }
   },
 
-  toggleFocusMode: (forced) =>
-    set((s) => ({ focusMode: forced !== undefined ? forced : !s.focusMode })),
+  toggleFocusMode: (forced) => {
+    set((s) => ({ focusMode: forced !== undefined ? forced : !s.focusMode }));
+    get().triggerEInkRefresh('minor');
+  },
 
   setSearchOpen: (open) =>
     set((s) => ({

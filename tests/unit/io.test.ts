@@ -149,7 +149,7 @@ describe('io serializers, importers, and exporters', () => {
     const firstChildId = sample.nodes[rootId].children[0];
     const customized = {
       ...sample,
-      fontPreset: 'editorial' as const,
+      fontPreset: 'garamond' as const,
       mapSkin: 'tinted-pills' as const,
       density: 'airy' as const,
       taskOptions: {
@@ -174,26 +174,33 @@ describe('io serializers, importers, and exporters', () => {
     };
 
     const parsed = deserializeDocument(serializeDocument(customized));
-    expect(parsed.fontPreset).toBe('editorial');
+    expect(parsed.fontPreset).toBe('garamond');
     expect(parsed.mapSkin).toBe('tinted-pills');
     expect(parsed.density).toBe('airy');
     expect(parsed.taskOptions).toEqual(customized.taskOptions);
     expect(parsed.nodes[firstChildId].task?.status).toBe('in-progress');
+    expect(parsed.strokes?.length).toBeGreaterThan(0);
 
-    // Legacy document without new optional keys should hydrate cleanly with defaults
+    // Legacy document without new optional keys or with old theme/bg ids migrates cleanly
     const legacyRaw = JSON.parse(serializeDocument(sample)) as Record<string, unknown>;
+    legacyRaw.themeId = 'monochrome';
+    legacyRaw.canvasBackground = 'cosmos';
     delete legacyRaw.fontPreset;
     delete legacyRaw.mapSkin;
     delete legacyRaw.density;
     delete legacyRaw.taskOptions;
+    delete legacyRaw.strokes;
 
     const hydrated = deserializeDocument(JSON.stringify(legacyRaw));
-    expect(hydrated.fontPreset).toBe('system');
+    expect(hydrated.themeId).toBe('eink-night');
+    expect(hydrated.canvasBackground).toBe('dots');
+    expect(hydrated.fontPreset).toBe('literata');
     expect(hydrated.mapSkin).toBe('cards');
     expect(hydrated.density).toBe('balanced');
     expect(hydrated.smartLayout).toBe(true);
+    expect(hydrated.strokes).toEqual([]);
     expect(hydrated.taskOptions).toEqual({
-      checkboxStyle: 'circle',
+      checkboxStyle: 'square',
       taskMode: 'simple',
       progressStyle: 'ring',
       autoCompleteParent: false,
@@ -202,19 +209,21 @@ describe('io serializers, importers, and exporters', () => {
     });
   });
 
-  it('roundtrips smartLayout and cosmos canvas surface and includes cosmos glow in SVG export', () => {
+  it('roundtrips E-Ink Warm paper, notebook surfaces, and freehand strokes in SVG export', () => {
     const sample = createSampleDocument();
-    expect(sample.themeId).toBe('monochrome');
-    expect(sample.canvasBackground).toBe('cosmos');
+    expect(sample.themeId).toBe('eink-warm');
+    expect(sample.canvasBackground).toBe('blank');
     expect(sample.smartLayout).toBe(true);
 
-    const freeform = { ...sample, smartLayout: false, canvasBackground: 'clean' as const };
-    const parsedFreeform = deserializeDocument(serializeDocument(freeform));
-    expect(parsedFreeform.smartLayout).toBe(false);
-    expect(parsedFreeform.canvasBackground).toBe('clean');
+    const ruledDoc = { ...sample, smartLayout: false, canvasBackground: 'ruled' as const };
+    const parsedRuled = deserializeDocument(serializeDocument(ruledDoc));
+    expect(parsedRuled.smartLayout).toBe(false);
+    expect(parsedRuled.canvasBackground).toBe('ruled');
 
-    const monochromeTheme = BUILTIN_THEMES.find((t) => t.id === 'monochrome')!;
-    const cosmosSvg = exportToSvg(sample, monochromeTheme);
-    expect(cosmosSvg).toContain('id="mf-cosmos-glow"');
+    const warmTheme = BUILTIN_THEMES.find((t) => t.id === 'eink-warm')!;
+    const ruledSvg = exportToSvg(ruledDoc, warmTheme);
+    expect(ruledSvg).toContain('id="mf-paper-ruled"');
+    expect(ruledSvg).toContain('<g class="drawings">');
+    expect(ruledSvg).toContain('#ECEBE6');
   });
 });

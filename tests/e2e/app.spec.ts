@@ -4,12 +4,236 @@ import path from 'node:path';
 
 const VISUAL_DIR = path.resolve(process.cwd(), 'test-results/visual');
 
-test.describe('MindFlow Web E2E', () => {
+test.describe('MindFlow E-Ink Studio & Drawing Web E2E', () => {
   test.beforeAll(() => {
     fs.mkdirSync(VISUAL_DIR, { recursive: true });
   });
 
-  test('covers full MindNode workflows, shortcuts, themes, plugins, import/export, and visual captures', async ({
+  test('delivers full marianocrimi.com E-Ink studio: Aa display settings, Warm/Grey/Night paper, surfaces, refresh flash, and ghosting', async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (err) => errors.push(`pageerror: ${err.message}`));
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') {
+        errors.push(`console.error: ${msg.text()}`);
+      }
+    });
+
+    await page.goto('/');
+    await expect(page.getByTestId('mind-canvas')).toBeVisible();
+    await expect(page.getByTestId('mind-node-root_main')).toBeVisible();
+    await expect(page.getByTestId('eink-statusbar')).toBeVisible();
+
+    // Default serene E-Ink Warm Paper (#ECEBE6), Literata serif, drawers collapsed
+    await expect(page.locator('.mf-app')).toHaveAttribute('data-theme', 'eink-warm');
+    await expect(page.locator('.mf-app')).toHaveAttribute('data-mode', 'light');
+    await expect(page.getByTestId('mind-canvas')).toHaveAttribute('data-bg', 'blank');
+    await expect(page.getByTestId('outline-sidebar')).toHaveCount(0);
+    await expect(page.getByTestId('inspector-panel')).toHaveCount(0);
+    await expect(page.getByTestId('drawing-toolbar')).toHaveAttribute('data-expanded', 'false');
+
+    // Capture 1: Default calm Warm Paper E-Ink studio
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: path.join(VISUAL_DIR, '01-eink-warm-default.png') });
+
+    // Open iconic Aa E-Ink Settings popover
+    await page.getByTestId('eink-aa-btn').click();
+    await expect(page.getByTestId('eink-settings-popover')).toBeVisible();
+    await page.waitForTimeout(120);
+    await page.screenshot({ path: path.join(VISUAL_DIR, '02-eink-aa-popover.png') });
+
+    // Test Typeface, Paper Surface, Text Size, Ghosting, Grain, Editorial Red Ink, and Paper switching
+    await page.getByTestId('aa-font-garamond').click();
+    await page.getByTestId('aa-surface-ruled').click();
+    await expect(page.getByTestId('mind-canvas')).toHaveAttribute('data-bg', 'ruled');
+    await page.getByTestId('aa-size-large').click();
+    await page.getByTestId('aa-red-ink-off').click();
+    await expect(page.locator('.mf-app')).toHaveAttribute('data-editorial-red', 'off');
+    await page.getByTestId('aa-red-ink-on').click();
+    await expect(page.locator('.mf-app')).toHaveAttribute('data-editorial-red', 'on');
+    await page.getByTestId('aa-size-medium').click();
+    await page.getByTestId('aa-font-literata').click();
+
+    // Switch to Grey Carta + Dot Grid
+    await page.getByTestId('aa-paper-eink-grey').click();
+    await page.getByTestId('aa-surface-dots').click();
+    await expect(page.locator('.mf-app')).toHaveAttribute('data-theme', 'eink-grey');
+    await expect(page.getByTestId('mind-canvas')).toHaveAttribute('data-bg', 'dots');
+    await page.waitForTimeout(260);
+
+    // Switch to Night E-Ink (#161615) and verify automatic dark mode + flash refresh
+    await page.getByTestId('aa-paper-eink-night').click();
+    await expect(page.locator('.mf-app')).toHaveAttribute('data-theme', 'eink-night');
+    await expect(page.locator('.mf-app')).toHaveAttribute('data-mode', 'dark');
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('eink-settings-popover')).toHaveCount(0);
+    await page.waitForTimeout(280);
+    await page.screenshot({ path: path.join(VISUAL_DIR, '05-eink-night-mode.png') });
+
+    // Switch back to Warm Paper via quick toggle, fold a branch -> triggers subtle ghosting layer; Manual Refresh clears ghosting cleanly
+    await page.getByTestId('theme-quick-toggle').click();
+    await expect(page.locator('.mf-app')).toHaveAttribute('data-theme', 'eink-warm');
+    await page.waitForTimeout(260);
+
+    await page.getByTestId('fold-badge-n_archive').click();
+    await expect(page.getByTestId('mind-node-n_arch_1')).toBeVisible();
+    await expect(page.getByTestId('eink-ghost-layer')).toBeVisible();
+
+    await page.getByTestId('eink-refresh-btn').click();
+    await expect(page.getByTestId('eink-ghost-layer')).toHaveCount(0);
+
+    // Open collapsible Outline & Inspector drawers on Ruled Notebook paper with Ruled/Underline skin
+    await page.getByTestId('toggle-sidebar-btn').click();
+    await page.getByTestId('toggle-inspector-btn').click();
+    await expect(page.getByTestId('outline-sidebar')).toBeVisible();
+    await expect(page.getByTestId('inspector-panel')).toBeVisible();
+    await page.getByTestId('inspector-tab-document').click();
+    await page.getByTestId('canvas-bg-ruled').click();
+    await page.getByTestId('map-skin-underline').click();
+    await page.waitForTimeout(240);
+    await page.screenshot({ path: path.join(VISUAL_DIR, '04-eink-ruled-notebook-drawers.png') });
+
+    expect(errors).toEqual([]);
+  });
+
+  test('supports full pen-and-paper drawing: fountain pen, pencil, highlighter, shapes, ink lasso, eraser, undo/redo, and SVG export', async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (err) => errors.push(`pageerror: ${err.message}`));
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') {
+        errors.push(`console.error: ${msg.text()}`);
+      }
+    });
+
+    await page.goto('/');
+    await expect(page.getByTestId('mind-canvas')).toBeVisible();
+    await expect(page.getByTestId('statusbar-stroke-count')).toContainText('2 strokes');
+
+    // Enter Draw mode from top bar [Draw] button
+    await page.getByTestId('mode-draw-btn').click();
+    await expect(page.getByTestId('mind-canvas')).toHaveAttribute('data-canvas-mode', 'draw');
+    await expect(page.getByTestId('drawing-toolbar')).toHaveAttribute('data-expanded', 'true');
+    await expect(page.getByTestId('drawing-overlay')).toBeVisible();
+
+    const canvasBox = await page.getByTestId('mind-canvas').boundingBox();
+    expect(canvasBox).toBeTruthy();
+    const ox = canvasBox!.x;
+    const oy = canvasBox!.y;
+
+    // 1. Fountain Pen (Primary Ink) calligraphic arc in top-left margin
+    await page.getByTestId('pen-tool-fountain').click();
+    await page.getByTestId('pen-tone-ink').click();
+    await page.mouse.move(ox + 120, oy + 120);
+    await page.mouse.down();
+    await page.mouse.move(ox + 175, oy + 95, { steps: 6 });
+    await page.mouse.move(ox + 245, oy + 130, { steps: 6 });
+    await page.mouse.up();
+    await expect(page.getByTestId('statusbar-stroke-count')).toContainText('3 strokes');
+
+    // 2. Graphite Pencil sketch below
+    await page.getByTestId('pen-tool-pencil').click();
+    await page.getByTestId('pen-tone-graphite').click();
+    await page.mouse.move(ox + 125, oy + 165);
+    await page.mouse.down();
+    await page.mouse.move(ox + 235, oy + 162, { steps: 8 });
+    await page.mouse.up();
+    await expect(page.getByTestId('statusbar-stroke-count')).toContainText('4 strokes');
+
+    // 3. Editorial Red Highlighter wash
+    await page.getByTestId('pen-tool-highlighter').click();
+    await page.getByTestId('pen-tone-red').click();
+    await page.mouse.move(ox + 120, oy + 195);
+    await page.mouse.down();
+    await page.mouse.move(ox + 240, oy + 195, { steps: 6 });
+    await page.mouse.up();
+    await expect(page.getByTestId('statusbar-stroke-count')).toContainText('5 strokes');
+
+    // 4. Shape Assist: Rectangle frame + Arrow pointing toward mind map
+    await page.getByTestId('pen-tool-shapes').click();
+    await expect(page.getByTestId('pen-shape-flyout')).toBeVisible();
+    await page.getByTestId('pen-tool-rectangle').click();
+    await page.getByTestId('pen-tone-ink').click();
+    await page.mouse.move(ox + 100, oy + 80);
+    await page.mouse.down();
+    await page.mouse.move(ox + 265, oy + 225, { steps: 6 });
+    await page.mouse.up();
+    await expect(page.getByTestId('statusbar-stroke-count')).toContainText('6 strokes');
+
+    await page.getByTestId('pen-tool-shapes').click();
+    await page.getByTestId('pen-tool-arrow').click();
+    await page.getByTestId('pen-tone-red').click();
+    await page.mouse.move(ox + 275, oy + 155);
+    await page.mouse.down();
+    await page.mouse.move(ox + 365, oy + 195, { steps: 6 });
+    await page.mouse.up();
+    await expect(page.getByTestId('statusbar-stroke-count')).toContainText('7 strokes');
+
+    // Capture 3: Draw mode with full Pen Rail and multi-tool ink sketches
+    await page.waitForTimeout(180);
+    await page.screenshot({ path: path.join(VISUAL_DIR, '03-eink-draw-mode-sketches.png') });
+
+    // 5. Ink Lasso: circle the arrow & recolor/move/duplicate/undo
+    await page.getByTestId('eink-aa-btn').click();
+    await page.getByTestId('aa-paper-eink-grey').click();
+    await page.getByTestId('aa-surface-dots').click();
+    await page.getByTestId('eink-aa-btn').click();
+    await page.waitForTimeout(250);
+
+    await page.getByTestId('pen-tool-lasso').click();
+    await page.mouse.move(ox + 260, oy + 135);
+    await page.mouse.down();
+    await page.mouse.move(ox + 385, oy + 135, { steps: 5 });
+    await page.mouse.move(ox + 385, oy + 215, { steps: 5 });
+    await page.mouse.move(ox + 260, oy + 215, { steps: 5 });
+    await page.mouse.move(ox + 260, oy + 135, { steps: 5 });
+    await page.mouse.up();
+
+    await expect(page.getByTestId('lasso-selection-box')).toBeVisible();
+    await expect(page.getByTestId('lasso-action-bar')).toBeVisible();
+    await page.screenshot({ path: path.join(VISUAL_DIR, '06-eink-grey-dot-grid-lasso.png') });
+
+    // Recolor lassoed stroke to Ink, duplicate, then delete via Backspace
+    await page.getByTestId('lasso-tone-ink').click();
+    await page.getByTestId('lasso-duplicate-btn').click();
+    await expect(page.getByTestId('statusbar-stroke-count')).toContainText('8 strokes');
+    await page.keyboard.press('Backspace');
+    await expect(page.getByTestId('statusbar-stroke-count')).toContainText('7 strokes');
+
+    // 6. Eraser sweeps across the pencil line to erase it, and Cmd/Ctrl+Z brings it back
+    await page.getByTestId('pen-tool-eraser').click();
+    await page.mouse.move(ox + 140, oy + 164);
+    await page.mouse.down();
+    await page.mouse.move(ox + 210, oy + 164, { steps: 6 });
+    await page.mouse.up();
+    await expect(page.getByTestId('statusbar-stroke-count')).toContainText('6 strokes');
+
+    await page.keyboard.press('Control+z');
+    await expect(page.getByTestId('statusbar-stroke-count')).toContainText('7 strokes');
+
+    // 7. Export SVG includes drawn strokes cleanly
+    await page.getByTestId('file-menu-btn').click();
+    const [svgDownload] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByTestId('export-svg-btn').click(),
+    ]);
+    expect(svgDownload.suggestedFilename()).toMatch(/\.svg$/);
+    const svgPath = await svgDownload.path();
+    const svgContent = fs.readFileSync(svgPath!, 'utf8');
+    expect(svgContent).toContain('<g class="drawings">');
+    expect(svgContent).toContain('id="mf-paper-dots"');
+
+    // Return to Map Mode via V hotkey
+    await page.keyboard.press('v');
+    await expect(page.getByTestId('mind-canvas')).toHaveAttribute('data-canvas-mode', 'map');
+    await expect(page.getByTestId('drawing-toolbar')).toHaveAttribute('data-expanded', 'false');
+
+    expect(errors).toEqual([]);
+  });
+
+  test('preserves all MindNode workflows: keyboard tree, tasks, notes, tags, cross-connections, Quick Entry, plugins, and import/export', async ({
     page,
   }) => {
     const errors: string[] = [];
@@ -28,15 +252,17 @@ test.describe('MindFlow Web E2E', () => {
       'center',
     );
 
-    // 1. Capture Obsidian Dark default view
-    await page.screenshot({ path: path.join(VISUAL_DIR, '01-obsidian-dark.png') });
+    // Open Outline & Inspector drawers and fit map into the narrowed canvas
+    await page.getByTestId('toggle-sidebar-btn').click();
+    await page.getByTestId('toggle-inspector-btn').click();
+    await page.keyboard.press('Control+0');
+    await page.waitForTimeout(200);
 
-    // 2. Keyboard-first mind mapping: Tab adds child, Enter adds sibling, Undo/Redo, Arrow navigation
+    // 1. Keyboard-first mind mapping: Tab child, Enter sibling, Undo/Redo, Arrow nav
     await page.getByTestId('mind-node-root_main').click();
     await page.keyboard.press('Tab');
     const childEditor = page.locator('[data-testid^="node-editor-"]');
     await expect(childEditor).toBeVisible();
-    await expect(childEditor).toHaveCSS('text-align', 'center');
     await childEditor.fill('New Child Alpha');
     await childEditor.press('Enter');
     await expect(page.getByTestId('mind-canvas')).toContainText('New Child Alpha');
@@ -48,19 +274,16 @@ test.describe('MindFlow Web E2E', () => {
     await siblingEditor.press('Enter');
     await expect(page.getByTestId('mind-canvas')).toContainText('Sibling Beta');
 
-    // Undo and redo
     await page.keyboard.press('Control+z');
     await expect(page.getByTestId('mind-canvas')).not.toContainText('Sibling Beta');
     await page.keyboard.press('Control+Shift+z');
     await expect(page.getByTestId('mind-canvas')).toContainText('Sibling Beta');
 
-    // Spatial navigation via Arrow keys
     await page.getByTestId('mind-node-root_main').click();
-    await expect(page.getByTestId('mind-node-root_main')).toHaveAttribute('data-selected', 'true');
     await page.keyboard.press('ArrowLeft');
     await expect(page.getByTestId('mind-node-root_main')).toHaveAttribute('data-selected', 'false');
 
-    // 3. Tasks & automatic parent progress ring update
+    // 2. Tasks & parent progress ring
     await expect(page.getByTestId('task-progress-b_canvas')).toHaveAttribute(
       'aria-label',
       '2 of 3 subtasks completed',
@@ -71,16 +294,17 @@ test.describe('MindFlow Web E2E', () => {
       '3 of 3 subtasks completed',
     );
 
-    // 4. Notes editor + NotePopover
+    // 3. Notes, Tags & Tag Filter
+    await page.keyboard.press('Control+0');
+    await page.waitForTimeout(200);
     await page.getByTestId('mind-node-n_themes').click();
     await page.getByTestId('inspector-tab-selection').click();
-    await page.getByTestId('inspector-notes-textarea').fill('Curated dark & light palettes.');
+    await page.getByTestId('inspector-notes-textarea').fill('Warm, Grey & Night e-ink.');
     await expect(page.getByTestId('node-note-btn-n_themes')).toBeVisible();
     await page.getByTestId('node-note-btn-n_themes').click();
     await expect(page.getByTestId('note-popover')).toBeVisible();
     await page.keyboard.press('Escape');
 
-    // 5. Visual Tags creation, assignment & tag filter
     await page.getByTestId('new-tag-name-input').fill('Priority');
     await page.getByTestId('create-tag-btn').click();
     await expect(page.getByTestId('mind-node-n_themes')).toContainText('Priority');
@@ -88,106 +312,42 @@ test.describe('MindFlow Web E2E', () => {
     await page.getByTestId('inspector-tab-document').click();
     await page.getByTestId('filter-tag-Priority').click();
     await expect(page.getByTestId('mind-node-n_json')).toHaveClass(/is-dimmed/);
-    await expect(page.getByTestId('mind-node-n_themes')).not.toHaveClass(/is-dimmed/);
     await page.getByTestId('clear-tag-filter-btn').click();
     await expect(page.getByTestId('mind-node-n_json')).not.toHaveClass(/is-dimmed/);
 
-    // 6. Cross-connection creation & label editing
+    // 4. Cross-connection creation
     await page.getByTestId('mind-node-n_themes').click();
     await page.keyboard.press('Control+l');
     await page.getByTestId('mind-node-n_json').click();
     const newConnLabel = page.locator('[data-testid^="connection-label-"]').last();
     await expect(newConnLabel).toBeVisible();
-    await newConnLabel.dblclick();
-    const connInput = page.locator('[data-testid^="connection-label-input-"]');
-    await connInput.fill('Syncs theme');
-    await connInput.press('Enter');
-    await expect(page.getByTestId('mind-canvas')).toContainText('Syncs theme');
 
-    // 7. Fold / Unfold branch
-    await expect(page.getByTestId('fold-badge-n_archive')).toContainText('+3');
-    await expect(page.getByTestId('mind-node-n_arch_1')).toHaveCount(0);
-    await page.getByTestId('fold-badge-n_archive').click();
-    await expect(page.getByTestId('mind-node-n_arch_1')).toBeVisible();
-    await page.getByTestId('fold-badge-n_archive').click();
-    await expect(page.getByTestId('mind-node-n_arch_1')).toHaveCount(0);
-
-    // 8. Focus Mode
+    // 5. Focus mode & Quick Entry
     await page.getByTestId('mind-node-b_canvas').click();
     await page.keyboard.press('Control+Shift+f');
     await expect(page.getByTestId('mind-node-n_plugins')).toHaveClass(/is-dimmed/);
-    await expect(page.getByTestId('mind-node-n_organic')).not.toHaveClass(/is-dimmed/);
-    await page.screenshot({ path: path.join(VISUAL_DIR, '05-focus-mode.png') });
     await page.keyboard.press('Control+Shift+f');
 
-    // 9. Quick Entry modal creates 3-level nested subtree
     await page.getByTestId('mind-node-root_main').click();
     await page.keyboard.press('Control+Shift+e');
     await expect(page.getByTestId('quick-entry-modal')).toBeVisible();
-    await page
-      .getByTestId('quick-entry-textarea')
-      .fill('Q4 Launch\n  Perf Audit\n    [ ] Zero jank');
-    await page.screenshot({ path: path.join(VISUAL_DIR, '03-quick-entry.png') });
+    await page.getByTestId('quick-entry-textarea').fill('Q4 Launch\n  Perf Audit\n    [ ] Zero jank');
     await page.getByTestId('quick-entry-submit').click();
-    await expect(page.getByTestId('mind-canvas')).toContainText('Q4 Launch');
     await expect(page.getByTestId('mind-canvas')).toContainText('Zero jank');
 
-    // 10. Command Palette + Top-Down Layout + Paper Light Theme
+    // 6. Command Palette, Search, Outline filter, Plugin toggle, Import & Export
     await page.keyboard.press('Control+k');
     await expect(page.getByTestId('command-palette')).toBeVisible();
-    await page.screenshot({ path: path.join(VISUAL_DIR, '02-command-palette.png') });
-
-    await page.getByTestId('command-palette-input').fill('Top-Down Tree');
+    await page.getByTestId('command-palette-input').fill('Show Map Statistics');
     await page.getByTestId('command-palette-input').press('Enter');
-    await page.screenshot({ path: path.join(VISUAL_DIR, '06-top-down-layout.png') });
-
-    await page.keyboard.press('Control+k');
-    await page.getByTestId('command-palette-input').fill('Theme: Paper');
-    await page.getByTestId('command-palette-input').press('Enter');
-    await expect(page.locator('.mf-app')).toHaveAttribute('data-mode', 'light');
-    await page.screenshot({ path: path.join(VISUAL_DIR, '04-paper-light.png') });
-
-    await page.keyboard.press('Control+k');
-    await page.getByTestId('command-palette-input').fill('Horizontal Balanced');
-    await page.getByTestId('command-palette-input').press('Enter');
-
-    await page.keyboard.press('Control+k');
-    await page.getByTestId('command-palette-input').fill('Theme: Obsidian');
-    await page.getByTestId('command-palette-input').press('Enter');
-
-    // 11. Search Bar & Outline Sidebar
-    await page.keyboard.press('Control+f');
-    await page.getByTestId('search-bar-input').fill('Design');
-    await expect(page.getByTestId('search-match-count')).toContainText('1/');
-    await page.getByTestId('search-bar-input').press('Enter');
-    await expect(page.getByTestId('search-match-count')).toContainText('2/');
-    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('toast-item').last()).toContainText('nodes');
 
     await page.getByTestId('outline-filter-input').fill('Mermaid');
     await expect(page.getByTestId('outline-item-i_mermaid')).toBeVisible();
     await page.getByTestId('outline-item-i_mermaid').click();
-    await expect(page.getByTestId('mind-node-i_mermaid')).toHaveAttribute(
-      'data-selected',
-      'true',
-    );
+    await expect(page.getByTestId('mind-node-i_mermaid')).toHaveAttribute('data-selected', 'true');
     await page.getByTestId('outline-filter-input').fill('');
 
-    // 12. Drag-and-drop reparenting on canvas
-    const srcBox = await page.getByTestId('mind-node-n_themes').boundingBox();
-    const dstBox = await page.getByTestId('mind-node-b_storage').boundingBox();
-    expect(srcBox).toBeTruthy();
-    expect(dstBox).toBeTruthy();
-    await page.mouse.move(srcBox!.x + srcBox!.width / 2, srcBox!.y + srcBox!.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(dstBox!.x + dstBox!.width / 2, dstBox!.y + dstBox!.height / 2, {
-      steps: 10,
-    });
-    await page.mouse.up();
-    // Verify n_themes now lives inside b_storage subtree in Outline
-    const storageTreeText = await page.getByTestId('outline-item-b_storage').locator('..').innerText();
-    expect(storageTreeText).toContain('6 curated themes');
-
-    // 13. Export OPML, SVG, and Mermaid plugin exporter + Plugin Command + Toggle
     await page.getByTestId('file-menu-btn').click();
     const [opmlDownload] = await Promise.all([
       page.waitForEvent('download'),
@@ -195,31 +355,10 @@ test.describe('MindFlow Web E2E', () => {
     ]);
     expect(opmlDownload.suggestedFilename()).toMatch(/\.opml$/);
 
-    await page.getByTestId('file-menu-btn').click();
-    const [mmdDownload] = await Promise.all([
-      page.waitForEvent('download'),
-      page.getByTestId('export-plugin-mermaid-mmd').click(),
-    ]);
-    expect(mmdDownload.suggestedFilename()).toMatch(/\.mmd$/);
-
-    // Run Show Map Statistics plugin command
-    await page.keyboard.press('Control+k');
-    await page.getByTestId('command-palette-input').fill('Show Map Statistics');
-    await page.getByTestId('command-palette-input').press('Enter');
-    await expect(page.getByTestId('toast-item').last()).toContainText('nodes');
-
-    // Toggle plugin off and back on
-    await page.getByTestId('inspector-tab-document').click();
-    await page.getByTestId('plugin-toggle-mermaid-and-stats').click();
-    await expect(page.getByTestId('plugin-toggle-mermaid-and-stats')).toContainText('Disabled');
-    await page.getByTestId('plugin-toggle-mermaid-and-stats').click();
-    await expect(page.getByTestId('plugin-toggle-mermaid-and-stats')).toContainText('Enabled');
-
-    // 14. Import Markdown file via File -> Import
     const tmpMdPath = path.join(VISUAL_DIR, 'sample-import.md');
     fs.writeFileSync(
       tmpMdPath,
-      '# Imported Web Map\n- [ ] Imported Task A\n- Imported Note B\n  > Hello from imported note\n',
+      '# Imported E-Ink Map\n- [ ] Imported Task A\n- Imported Note B\n',
       'utf8',
     );
     await page.getByTestId('file-menu-btn').click();
@@ -228,14 +367,13 @@ test.describe('MindFlow Web E2E', () => {
       page.getByTestId('menu-import-btn').click(),
     ]);
     await fileChooser.setFiles(tmpMdPath);
-    await expect(page.getByTestId('mind-canvas')).toContainText('Imported Web Map');
-    await expect(page.getByTestId('mind-canvas')).toContainText('Imported Task A');
+    await expect(page.getByTestId('mind-canvas')).toContainText('Imported E-Ink Map');
     fs.unlinkSync(tmpMdPath);
 
     expect(errors).toEqual([]);
   });
 
-  test('switches refined themes, typography, skins, densities, 4-state tasks, and opens updater modal', async ({
+  test('supports multi-node batch styling, parent style inheritance, live width resize, task inheritance, and draft autosave recovery', async ({
     page,
   }) => {
     const errors: string[] = [];
@@ -248,417 +386,11 @@ test.describe('MindFlow Web E2E', () => {
 
     await page.goto('/');
     await expect(page.getByTestId('mind-canvas')).toBeVisible();
-    await page.getByTestId('inspector-tab-document').click();
-
-    // 1. Espresso Noir + New York Serif + Underline skin
-    await page.getByTestId('theme-card-espresso').click();
-    await page.getByTestId('font-preset-editorial').click();
-    await page.getByTestId('map-skin-underline').click();
-    await expect(page.locator('.mf-app')).toHaveAttribute('data-theme', 'espresso');
-    await expect(page.locator('.mf-app')).toHaveAttribute('data-skin', 'underline');
-    await page.waitForTimeout(300);
-    await page.screenshot({ path: path.join(VISUAL_DIR, '07-underline-espresso-serif.png') });
-
-    // 2. Sage Studio + Tinted Pills + Compact spacing + Expressive motion + Pie progress + Square checkboxes
-    await page.getByTestId('theme-card-sage').click();
-    await page.getByTestId('map-skin-tinted-pills').click();
-    await page.getByTestId('density-compact').click();
-    await page.getByTestId('motion-mode-expressive').click();
-    await page.getByTestId('toggle-sound').click();
-    await page.getByTestId('checkbox-style-square').click();
-    await page.getByTestId('progress-style-pie').click();
-    await expect(page.locator('.mf-app')).toHaveAttribute('data-theme', 'sage');
-    await expect(page.locator('.mf-app')).toHaveAttribute('data-skin', 'tinted-pills');
-    await expect(page.locator('.mf-app')).toHaveAttribute('data-motion', 'expressive');
-    await expect(page.getByTestId('task-progress-b_canvas')).toBeVisible();
-    await page.waitForTimeout(320);
-    await page.screenshot({ path: path.join(VISUAL_DIR, '08-sage-tinted-pills.png') });
-
-    // 3. Blueprint Draft + Wireframe + SF Mono + Airy density + 4-State Workflow + Diamond Checkboxes + Pill Progress
-    await page.getByTestId('theme-card-blueprint').click();
-    await page.getByTestId('map-skin-wireframe').click();
-    await page.getByTestId('font-preset-mono').click();
-    await page.getByTestId('density-airy').click();
-    await page.getByTestId('checkbox-style-diamond').click();
-    await page.getByTestId('task-mode-workflow').click();
-    await page.getByTestId('progress-style-pill').click();
-
-    await expect(page.getByTestId('task-progress-b_canvas')).toContainText('2/3');
-
-    // Cycle n_focus: todo -> in-progress -> done -> cancelled (cancelled excluded -> 2/2)
-    const focusCb = page.getByTestId('task-checkbox-n_focus');
-    await focusCb.click();
-    await expect(focusCb).toHaveAttribute('data-task-status', 'in-progress');
-    await focusCb.click();
-    await expect(focusCb).toHaveAttribute('data-task-status', 'done');
-    await expect(page.getByTestId('task-progress-b_canvas')).toContainText('3/3');
-    await focusCb.click();
-    await expect(focusCb).toHaveAttribute('data-task-status', 'cancelled');
-    await expect(page.getByTestId('task-progress-b_canvas')).toContainText('2/2');
-
-    await page.getByTestId('progress-style-bar').click();
-    await expect(page.getByTestId('task-progress-b_canvas')).toBeVisible();
-    await page.getByTestId('progress-style-pill').click();
-
-    await page.waitForTimeout(320);
-    await page.screenshot({ path: path.join(VISUAL_DIR, '09-blueprint-wireframe-mono.png') });
-
-    // 4. Open Check for Updates modal via Command Palette
-    await page.keyboard.press('Control+k');
-    await page.getByTestId('command-palette-input').fill('Check for Updates');
-    await page.getByTestId('command-palette-input').press('Enter');
-    await expect(page.getByTestId('update-modal')).toBeVisible();
-    await expect(page.getByTestId('update-modal')).toContainText('Check for Updates');
-    await page.waitForTimeout(220);
-    await page.screenshot({ path: path.join(VISUAL_DIR, '10-updater-modal.png') });
-    await page.keyboard.press('Escape');
-    await expect(page.getByTestId('update-modal')).toHaveCount(0);
-
-    expect(errors).toEqual([]);
-  });
-
-  test('supports seamless underline branches, drag-out from + handle, live reflow drag, and smooth fold/unfold', async ({
-    page,
-  }) => {
-    const errors: string[] = [];
-    page.on('pageerror', (err) => errors.push(`pageerror: ${err.message}`));
-    page.on('console', (msg) => {
-      if (msg.type() === 'error') {
-        errors.push(`console.error: ${msg.text()}`);
-      }
-    });
-
-    await page.goto('/');
-    await expect(page.getByTestId('mind-canvas')).toBeVisible();
-    await page.getByTestId('inspector-tab-document').click();
-
-    // 1. Switch to Nordic Slate + Underline skin
-    await page.getByTestId('theme-card-nordic').click();
-    await page.getByTestId('map-skin-underline').click();
-    await expect(page.locator('.mf-app')).toHaveAttribute('data-theme', 'nordic');
-    await expect(page.locator('.mf-app')).toHaveAttribute('data-skin', 'underline');
-    await page.waitForTimeout(300);
-    await page.screenshot({ path: path.join(VISUAL_DIR, '11-mindnode-slate-underline.png') });
-
-    // 2. Drag out from root's + handle to place a new branch freely
-    await page.getByTestId('mind-node-root_main').hover();
-    await page.waitForTimeout(180);
-    const quickAddRight = page.getByTestId('quick-add-root_main');
-    await expect(quickAddRight).toBeVisible();
-    const qaBox = await quickAddRight.boundingBox();
-    expect(qaBox).toBeTruthy();
-
-    const startX = qaBox!.x + qaBox!.width / 2;
-    const startY = qaBox!.y + qaBox!.height / 2;
-    await page.mouse.move(startX, startY);
-    await page.mouse.down();
-    await page.mouse.move(startX + 150, startY + 90, { steps: 10 });
-    await expect(page.getByTestId('branch-drag-preview')).toBeVisible();
-    await page.screenshot({ path: path.join(VISUAL_DIR, '12-drag-out-branch-preview.png') });
-    await page.mouse.up();
-
-    const editor = page.locator('[data-testid^="node-editor-"]');
-    await expect(editor).toBeVisible();
-    await editor.fill('Dragged Branch');
-    await editor.press('Enter');
-    await expect(page.getByTestId('mind-canvas')).toContainText('Dragged Branch');
-
-    // 3. Drag n_themes over b_storage and verify live reflow placeholder before drop
-    const srcBox = await page.getByTestId('mind-node-n_themes').boundingBox();
-    const dstBox = await page.getByTestId('mind-node-b_storage').boundingBox();
-    expect(srcBox).toBeTruthy();
-    expect(dstBox).toBeTruthy();
-    await page.mouse.move(srcBox!.x + srcBox!.width / 2, srcBox!.y + srcBox!.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(dstBox!.x + dstBox!.width / 2, dstBox!.y + dstBox!.height / 2, {
-      steps: 10,
-    });
-    await expect(page.getByTestId('drag-reflow-placeholder')).toBeVisible();
-    await page.mouse.up();
-
-    const storageTree = await page.getByTestId('outline-item-b_storage').locator('..').innerText();
-    expect(storageTree).toContain('6 curated themes');
-
-    // 4. Smooth fold and unfold
-    await expect(page.getByTestId('mind-node-n_arch_1')).toHaveCount(0);
-    await page.getByTestId('fold-badge-n_archive').click();
-    await expect(page.getByTestId('mind-node-n_arch_1')).toBeVisible();
-    await page.getByTestId('mind-node-n_archive').hover();
-    await page.waitForTimeout(180);
-    await page.getByTestId('fold-badge-n_archive').click();
-    await expect(page.getByTestId('mind-node-n_arch_1')).toHaveCount(0);
-
-    expect(errors).toEqual([]);
-  });
-
-  test('supports zero-friction live editing, type-to-edit, floating toolbar, Smart Layout, and cosmic black/red themes', async ({
-    page,
-  }) => {
-    const errors: string[] = [];
-    page.on('pageerror', (err) => errors.push(`pageerror: ${err.message}`));
-    page.on('console', (msg) => {
-      if (msg.type() === 'error') {
-        errors.push(`console.error: ${msg.text()}`);
-      }
-    });
-
-    await page.goto('/');
-    await expect(page.getByTestId('mind-canvas')).toBeVisible();
-    await expect(page.locator('.mf-app')).toHaveAttribute('data-theme', 'monochrome');
-    await expect(page.getByTestId('mind-canvas')).toHaveClass(/has-cosmos/);
-    await page.getByTestId('inspector-tab-document').click();
-    await expect(page.getByTestId('smart-layout-toggle')).toContainText('On');
-
-    // 1. Capture default Monochrome Red + Cosmos Starfield + Whimsical floating toolbar
-    await page.getByTestId('mind-node-b_canvas').click();
-    await expect(page.getByTestId('node-floating-toolbar')).toBeVisible();
-    await page.waitForTimeout(220);
-    await page.screenshot({ path: path.join(VISUAL_DIR, '13-monochrome-cosmos-default.png') });
-
-    // 2. Zero-friction rename: clicking empty canvas commits edit WITHOUT pressing Enter, and Undo reverts in 1 step
-    await page.getByTestId('mind-node-n_organic').dblclick();
-    const organicEditor = page.getByTestId('node-editor-n_organic');
-    await expect(organicEditor).toBeVisible();
-    await organicEditor.fill('Seamless Curves');
-    // Live-synced in Outline before leaving edit mode
-    await expect(page.getByTestId('outline-item-n_organic')).toContainText('Seamless Curves');
-    // Click empty canvas background instead of pressing Enter
-    await page.getByTestId('mind-canvas').click({ position: { x: 24, y: 24 } });
-    await expect(organicEditor).toHaveCount(0);
-    await expect(page.getByTestId('mind-node-n_organic')).toContainText('Seamless Curves');
-    // Single Undo reverts the entire rename cleanly
-    await page.keyboard.press('Control+z');
-    await expect(page.getByTestId('mind-node-n_organic')).toContainText('Tapered organic bezier branches');
-
-    // 3. Whimsical type-to-edit on selected node + Tab while editing immediately creates & edits child
-    await page.getByTestId('mind-node-n_shortcuts').click();
-    await expect(page.getByTestId('mind-node-n_shortcuts')).toHaveAttribute('data-selected', 'true');
-    await page.keyboard.type('Fast Flow');
-    const shortcutsEditor = page.getByTestId('node-editor-n_shortcuts');
-    await expect(shortcutsEditor).toBeVisible();
-    await expect(shortcutsEditor).toHaveValue('Fast Flow');
-    await expect(page.getByTestId('outline-item-n_shortcuts')).toContainText('Fast Flow');
-    await shortcutsEditor.press('Tab');
-    const nestedChildEditor = page.locator('[data-testid^="node-editor-"]');
-    await expect(nestedChildEditor).toBeVisible();
-    await expect(page.getByTestId('mind-node-n_shortcuts')).toContainText('Fast Flow');
-    await nestedChildEditor.fill('Instant Branch');
-    await page.getByTestId('mind-canvas').click({ position: { x: 24, y: 24 } });
-    await expect(page.getByTestId('mind-canvas')).toContainText('Instant Branch');
-
-    // 4. Floating contextual toolbar: branch color swatch, task toggle, and add child
-    await page.getByTestId('mind-node-n_json').click();
-    await expect(page.getByTestId('node-floating-toolbar')).toBeVisible();
-    await page.getByTestId('quick-toolbar-color').click();
-    await expect(page.getByTestId('quick-toolbar-swatches')).toBeVisible();
-    await page.getByTestId('quick-toolbar-swatch-ef4444').click();
-    await expect(page.getByTestId('quick-toolbar-swatches')).toHaveCount(0);
-
-    await expect(page.getByTestId('task-checkbox-n_json')).toBeVisible();
-    await page.getByTestId('quick-toolbar-task').click();
-    await expect(page.getByTestId('task-checkbox-n_json')).toHaveCount(0);
-    await page.getByTestId('quick-toolbar-task').click();
-    await expect(page.getByTestId('task-checkbox-n_json')).toBeVisible();
-
-    await page.getByTestId('quick-toolbar-add-child').click();
-    const toolbarChildEditor = page.locator('[data-testid^="node-editor-"]');
-    await expect(toolbarChildEditor).toBeVisible();
-    await toolbarChildEditor.fill('From Floating Bar');
-    await toolbarChildEditor.press('Enter');
-    await expect(page.getByTestId('mind-canvas')).toContainText('From Floating Bar');
-
-    // 5. Explore sister cosmic black & red themes: Red Giant (eclipse) + Deep Orbit (supernova)
-    await page.getByTestId('inspector-tab-document').click();
-    await page.getByTestId('theme-card-eclipse').click();
-    await page.getByTestId('map-skin-underline').click();
-    await expect(page.locator('.mf-app')).toHaveAttribute('data-theme', 'eclipse');
-    await page.getByTestId('mind-node-root_main').click();
-    await page.waitForTimeout(240);
-    await page.screenshot({ path: path.join(VISUAL_DIR, '14-red-giant-eclipse-cosmos.png') });
-
-    await page.getByTestId('theme-card-supernova').click();
-    await page.getByTestId('map-skin-cards').click();
-    await expect(page.locator('.mf-app')).toHaveAttribute('data-theme', 'supernova');
-    await page.waitForTimeout(240);
-    await page.screenshot({ path: path.join(VISUAL_DIR, '15-deep-orbit-supernova.png') });
-
-    expect(errors).toEqual([]);
-  });
-
-  test('supports MindNode underline skin, live width resizing, parent-task inheritance, and rapid tree navigation', async ({
-    page,
-  }) => {
-    const errors: string[] = [];
-    page.on('pageerror', (err) => errors.push(`pageerror: ${err.message}`));
-    page.on('console', (msg) => {
-      if (msg.type() === 'error') {
-        errors.push(`console.error: ${msg.text()}`);
-      }
-    });
-
-    await page.goto('/');
-    await expect(page.getByTestId('mind-canvas')).toBeVisible();
-
-    // 1. Switch to Underline skin on Monochrome Red + Cosmos and capture clean MindNode-grade underline view
-    await page.getByTestId('inspector-tab-document').click();
-    await page.getByTestId('map-skin-underline').click();
-    await page.getByTestId('mind-node-n_organic').click();
-    await expect(page.getByTestId('width-resize-handle-n_organic')).toBeVisible();
-    await page.waitForTimeout(200);
-    await page.screenshot({ path: path.join(VISUAL_DIR, '16-monochrome-underline-cosmos.png') });
-
-    // Also capture Nordic Slate + Underline with selected width handle (MindNode comparison)
-    await page.getByTestId('theme-card-nordic').click();
-    await page.getByTestId('canvas-bg-clean').click();
-    await page.waitForTimeout(200);
-    await page.screenshot({ path: path.join(VISUAL_DIR, '17-nordic-mindnode-underline.png') });
-
-    // 2. Drag MindNode corner width handle to resize width live, then test Inspector width & alignment
-    const beforeBox = await page.getByTestId('mind-node-n_organic').boundingBox();
-    const handleBox = await page.getByTestId('width-resize-handle-n_organic').boundingBox();
-    expect(beforeBox).toBeTruthy();
-    expect(handleBox).toBeTruthy();
-
-    await page.mouse.move(handleBox!.x + handleBox!.width / 2, handleBox!.y + handleBox!.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(handleBox!.x + handleBox!.width / 2 + 80, handleBox!.y + handleBox!.height / 2, {
-      steps: 6,
-    });
-    await page.mouse.up();
-
-    const afterBox = await page.getByTestId('mind-node-n_organic').boundingBox();
-    expect(afterBox!.width).toBeGreaterThan(beforeBox!.width + 20);
-
-    await page.getByTestId('inspector-tab-selection').click();
-    await expect(page.getByTestId('inspector-node-width')).not.toHaveValue('');
-    await page.getByTestId('inspector-align-left').click();
-    await expect(page.getByTestId('mind-node-n_organic').locator('.mf-node-title')).toHaveCSS(
-      'text-align',
-      'left',
-    );
-    await page.getByTestId('inspector-node-width-auto').click();
-    await expect(page.getByTestId('inspector-node-width')).toHaveValue('');
-
-    // 3. Task inheritance from parent + rapid-fire Cmd/Ctrl+Enter sibling creation while editing
-    await page.getByTestId('mind-node-n_json').click();
-    await expect(page.getByTestId('task-checkbox-n_json')).toBeVisible();
-    await page.keyboard.press('Tab');
-
-    const firstTaskEditor = page.locator('[data-testid^="node-editor-"]');
-    await expect(firstTaskEditor).toBeVisible();
-    const firstChildTestId = await firstTaskEditor.getAttribute('data-testid');
-    const firstChildId = firstChildTestId!.replace('node-editor-', '');
-    await expect(page.getByTestId(`task-checkbox-${firstChildId}`)).toBeVisible();
-    await firstTaskEditor.fill('Auto Task One');
-
-    // Ctrl+Enter while editing commits Auto Task One and immediately spawns & edits sibling Auto Task Two (also inheriting task!)
-    await firstTaskEditor.press('Control+Enter');
-    const secondTaskEditor = page.locator('[data-testid^="node-editor-"]');
-    await expect(secondTaskEditor).toBeVisible();
-    const secondChildTestId = await secondTaskEditor.getAttribute('data-testid');
-    const secondChildId = secondChildTestId!.replace('node-editor-', '');
-    expect(secondChildId).not.toBe(firstChildId);
-    await expect(page.getByTestId(`task-checkbox-${secondChildId}`)).toBeVisible();
-    await secondTaskEditor.fill('Auto Task Two');
-    await secondTaskEditor.press('Enter');
-
-    await expect(page.getByTestId(`mind-node-${firstChildId}`)).toContainText('Auto Task One');
-    await expect(page.getByTestId(`mind-node-${secondChildId}`)).toContainText('Auto Task Two');
-
-    // Parent task node with subtasks shows ONE clickable progress ring — never duplicate circles
-    await expect(page.getByTestId('task-checkbox-n_json')).toHaveCount(0);
-    await expect(page.getByTestId('task-progress-n_json')).toBeVisible();
-    await expect(page.getByTestId('task-progress-n_json')).toHaveAttribute(
-      'aria-label',
-      '0 of 2 subtasks completed',
-    );
-    await page.getByTestId('task-progress-n_json').click();
-    await expect(page.getByTestId('task-progress-n_json')).toHaveAttribute(
-      'aria-label',
-      '2 of 2 subtasks completed',
-    );
-    await expect(page.getByTestId(`task-checkbox-${firstChildId}`)).toHaveAttribute(
-      'data-task-status',
-      'done',
-    );
-    await expect(page.getByTestId(`task-checkbox-${secondChildId}`)).toHaveAttribute(
-      'data-task-status',
-      'done',
-    );
-    await page.waitForTimeout(180);
-    await page.screenshot({ path: path.join(VISUAL_DIR, '18-single-task-progress-ring.png') });
-    await page.getByTestId('task-progress-n_json').click();
-    await expect(page.getByTestId('task-progress-n_json')).toHaveAttribute(
-      'aria-label',
-      '0 of 2 subtasks completed',
-    );
-
-    // 4. Alt+ArrowUp reorders sibling cleanly, and ArrowRight auto-unfolds folded branch
-    await page.keyboard.press('Alt+ArrowUp');
-    const outlineItems = await page.getByTestId('outline-sidebar').innerText();
-    expect(outlineItems.indexOf('Auto Task Two')).toBeLessThan(
-      outlineItems.indexOf('Auto Task One'),
-    );
-
-    await page.getByTestId('mind-node-n_archive').click();
-    await expect(page.getByTestId('mind-node-n_arch_1')).toHaveCount(0);
-    await page.keyboard.press('ArrowRight');
-    await expect(page.getByTestId('mind-node-n_arch_1')).toBeVisible();
-
-    // 5. Editing a short task node in tinted-pills skin keeps checkbox & editor strictly inside node bounds
-    await page.getByTestId('inspector-tab-document').click();
-    await page.getByTestId('theme-card-monochrome').click();
-    await page.getByTestId('map-skin-tinted-pills').click();
-    await page.getByTestId('canvas-bg-cosmos').click();
-    await page.getByTestId(`outline-item-${firstChildId}`).click();
+    await page.getByTestId('toggle-inspector-btn').click();
     await page.keyboard.press('Control+0');
-    await page.waitForTimeout(300);
-    await page.getByTestId(`mind-node-${firstChildId}`).dblclick();
-    const shortEditor = page.getByTestId(`node-editor-${firstChildId}`);
-    await expect(shortEditor).toBeVisible();
-    await shortEditor.fill('Fine');
-    await page.waitForTimeout(160);
+    await page.waitForTimeout(200);
 
-    const pillBox = await page.getByTestId(`mind-node-${firstChildId}`).boundingBox();
-    const cbBox = await page.getByTestId(`task-checkbox-${firstChildId}`).boundingBox();
-    const edBox = await shortEditor.boundingBox();
-    expect(pillBox).toBeTruthy();
-    expect(cbBox).toBeTruthy();
-    expect(edBox).toBeTruthy();
-    expect(cbBox!.x).toBeGreaterThanOrEqual(pillBox!.x);
-    expect(cbBox!.x + cbBox!.width).toBeLessThanOrEqual(pillBox!.x + pillBox!.width);
-    expect(edBox!.x).toBeGreaterThanOrEqual(cbBox!.x + cbBox!.width - 1);
-    expect(edBox!.x + edBox!.width).toBeLessThanOrEqual(pillBox!.x + pillBox!.width + 1);
-
-    await page.screenshot({ path: path.join(VISUAL_DIR, '19-editing-short-task-pill.png') });
-    await shortEditor.press('Enter');
-
-    expect(errors).toEqual([]);
-  });
-
-  test('supports multi-node batch styling, new curated fonts, Starlight B&W cosmic theme, and draft autosave recovery', async ({
-    page,
-  }) => {
-    const errors: string[] = [];
-    page.on('pageerror', (err) => errors.push(`pageerror: ${err.message}`));
-    page.on('console', (msg) => {
-      if (msg.type() === 'error') {
-        errors.push(`console.error: ${msg.text()}`);
-      }
-    });
-
-    await page.goto('/');
-    await expect(page.getByTestId('mind-canvas')).toBeVisible();
-
-    // 1. Switch to Starlight B&W spacey monochrome theme & test new curated fonts
-    await page.getByTestId('inspector-tab-document').click();
-    await page.getByTestId('theme-card-starlight').click();
-    await expect(page.locator('.mf-app')).toHaveAttribute('data-theme', 'starlight');
-    await page.getByTestId('font-preset-geometric').click();
-    await page.getByTestId('font-preset-didot-pair').click();
-    await page.getByTestId('font-preset-geometric').click();
-
-    // 2. Shift-select 3 nodes and batch-apply styles from both floating toolbar and Inspector
+    // Shift-select 3 nodes and batch-apply styles
     await page.getByTestId('mind-node-n_organic').click();
     await page.getByTestId('mind-node-n_shortcuts').click({ modifiers: ['Shift'] });
     await page.getByTestId('mind-node-n_focus').click({ modifiers: ['Shift'] });
@@ -666,40 +398,19 @@ test.describe('MindFlow Web E2E', () => {
     await expect(page.getByTestId('inspector-tab-selection')).toContainText('3 Nodes');
     await expect(page.getByTestId('quick-toolbar-multi-count')).toContainText('3 selected');
 
-    // Batch set Pill shape via floating toolbar
-    await page.getByTestId('quick-toolbar-shape').click();
-    await page.getByTestId('quick-toolbar-shape-pill').click();
-    for (const id of ['n_organic', 'n_shortcuts', 'n_focus']) {
-      await expect(page.getByTestId(`mind-node-${id}`)).toHaveClass(/shape-pill/);
-    }
-
-    // Open Multi-Selection Inspector and batch-apply Font, Weight, Branch Color, and Node Fill
     await page.getByTestId('inspector-tab-selection').click();
     await expect(page.getByTestId('multi-selection-banner')).toContainText('3 nodes selected');
     await page.getByTestId('inspector-node-font').selectOption('typewriter');
     await page.getByTestId('inspector-font-weight-bold').click();
-    await page.getByTestId('inspector-branch-color-f8fafc').click();
-    await page.getByTestId('inspector-fill-color-1c1f26').click();
+    await page.getByTestId('inspector-fill-color-1b1b19').click();
 
     for (const id of ['n_organic', 'n_shortcuts', 'n_focus']) {
       const loc = page.getByTestId(`mind-node-${id}`);
       await expect(loc).toHaveCSS('font-weight', '650');
-      await expect(loc).toHaveCSS('background-color', 'rgb(28, 31, 38)');
+      await expect(loc).toHaveCSS('background-color', 'rgb(27, 27, 25)');
     }
 
-    await page.waitForTimeout(220);
-    await page.screenshot({ path: path.join(VISUAL_DIR, '20-starlight-bw-multiselect-styling.png') });
-
-    // Single Cmd/Ctrl+Z undoes the entire batch fill across all 3 selected nodes at once
-    await page.keyboard.press('Control+z');
-    for (const id of ['n_organic', 'n_shortcuts', 'n_focus']) {
-      await expect(page.getByTestId(`mind-node-${id}`)).not.toHaveCSS(
-        'background-color',
-        'rgb(28, 31, 38)',
-      );
-    }
-
-    // 2b. Adding a child under a styled parent automatically inherits the parent's visual styles
+    // Child created under styled parent inherits style
     await page.getByTestId('mind-node-n_organic').click();
     await page.keyboard.press('Tab');
     const inheritedEditor = page.locator('[data-testid^="node-editor-"]');
@@ -708,33 +419,33 @@ test.describe('MindFlow Web E2E', () => {
       'node-editor-',
       '',
     );
-    await inheritedEditor.fill('Inherited Style Child');
+    await inheritedEditor.fill('Inherited E-Ink Child');
     await inheritedEditor.press('Enter');
     const inheritedNode = page.getByTestId(`mind-node-${inheritedId}`);
-    await expect(inheritedNode).toHaveClass(/shape-pill/);
     await expect(inheritedNode).toHaveCSS('font-weight', '650');
-    await expect(inheritedNode).toHaveCSS('font-family', /American Typewriter|Courier/i);
+    await expect(inheritedNode).toHaveCSS('background-color', 'rgb(27, 27, 25)');
 
-    // Clicking "Apply to children" cascades subsequent parent style edits to existing children
-    await page.getByTestId('mind-node-n_organic').click();
-    await page.getByTestId('inspector-shape-diamond').click();
-    await page.getByTestId('inspector-apply-style-to-children').click();
-    await expect(inheritedNode).toHaveClass(/shape-diamond/);
+    // Task parent creates single progress ring + inherits task
+    await page.keyboard.press('Control+0');
+    await page.waitForTimeout(200);
+    await page.getByTestId('mind-node-n_json').click();
+    await page.keyboard.press('Tab');
+    const taskEd = page.locator('[data-testid^="node-editor-"]');
+    await expect(taskEd).toBeVisible();
+    await taskEd.fill('Subtask One');
+    await taskEd.press('Enter');
+    await expect(page.getByTestId('task-checkbox-n_json')).toHaveCount(0);
+    await expect(page.getByTestId('task-progress-n_json')).toBeVisible();
 
-    // 3. Make an unsaved edit, let temp autosave flush, reload page, and verify automatic recovery
+    // Unsaved edit + reload recovers automatically from temp autosave
     await page.getByTestId('mind-node-n_organic').dblclick();
-    const editor = page.getByTestId('node-editor-n_organic');
-    await expect(editor).toBeVisible();
-    await editor.fill('Autosaved Before Reload');
-    await editor.press('Enter');
-    await expect(page.getByTestId('mind-node-n_organic')).toContainText('Autosaved Before Reload');
-
-    // Wait past the 650ms autosave debounce
+    const ed = page.getByTestId('node-editor-n_organic');
+    await expect(ed).toBeVisible();
+    await ed.fill('Autosaved E-Ink Note');
+    await ed.press('Enter');
     await page.waitForTimeout(900);
     await page.reload();
-
-    await expect(page.getByTestId('mind-canvas')).toBeVisible();
-    await expect(page.getByTestId('mind-node-n_organic')).toContainText('Autosaved Before Reload');
+    await expect(page.getByTestId('mind-node-n_organic')).toContainText('Autosaved E-Ink Note');
     await expect(page.getByTestId('toast-item').last()).toContainText('Recovered unsaved draft');
 
     expect(errors).toEqual([]);

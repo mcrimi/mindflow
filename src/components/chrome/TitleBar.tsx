@@ -8,8 +8,11 @@ import {
   FolderOpen,
   ListPlus,
   Moon,
+  Network,
   PanelLeft,
   PanelRight,
+  PenTool,
+  RefreshCw,
   Save,
   Search,
   Sun,
@@ -38,12 +41,16 @@ export const TitleBar: React.FC = () => {
   const recentFiles = useMindStore((s) => s.recentFiles);
   const leftSidebarOpen = useMindStore((s) => s.leftSidebarOpen);
   const rightInspectorOpen = useMindStore((s) => s.rightInspectorOpen);
+  const einkSettingsOpen = useMindStore((s) => s.einkSettingsOpen);
+  const canvasMode = useMindStore((s) => s.canvasMode);
   const focusMode = useMindStore((s) => s.focusMode);
   const activeTagFilterIds = useMindStore((s) => s.activeTagFilterIds);
   const updateAvailableCount = useMindStore((s) => s.updateAvailableCount);
 
   const toggleLeftSidebar = useMindStore((s) => s.toggleLeftSidebar);
   const toggleRightInspector = useMindStore((s) => s.toggleRightInspector);
+  const setEInkSettingsOpen = useMindStore((s) => s.setEInkSettingsOpen);
+  const setCanvasMode = useMindStore((s) => s.setCanvasMode);
   const toggleFocusMode = useMindStore((s) => s.toggleFocusMode);
   const clearTagFilters = useMindStore((s) => s.clearTagFilters);
   const setDocumentTitle = useMindStore((s) => s.setDocumentTitle);
@@ -51,6 +58,7 @@ export const TitleBar: React.FC = () => {
   const commitTransaction = useMindStore((s) => s.commitTransaction);
   const discardTransaction = useMindStore((s) => s.discardTransaction);
   const setTheme = useMindStore((s) => s.setTheme);
+  const triggerEInkRefresh = useMindStore((s) => s.triggerEInkRefresh);
   const setCommandPaletteOpen = useMindStore((s) => s.setCommandPaletteOpen);
   const setQuickEntryOpen = useMindStore((s) => s.setQuickEntryOpen);
   const setUpdateModalOpen = useMindStore((s) => s.setUpdateModalOpen);
@@ -82,7 +90,7 @@ export const TitleBar: React.FC = () => {
   const theme = getThemeById(doc.themeId, pluginSnap.themes);
 
   const toggleDarkLight = () => {
-    setTheme(theme.mode === 'dark' ? 'paper' : 'monochrome');
+    setTheme(theme.mode === 'dark' ? 'eink-warm' : 'eink-night');
   };
 
   return (
@@ -91,31 +99,31 @@ export const TitleBar: React.FC = () => {
         <button
           type="button"
           className={`mf-icon-btn mf-no-drag ${leftSidebarOpen ? 'is-active' : ''}`}
-          title="Toggle Outline Sidebar (⌘⇧1)"
+          title="Toggle Outline Drawer (⌘⇧1)"
           aria-label="Toggle Outline Sidebar"
           data-testid="toggle-sidebar-btn"
           onClick={() => toggleLeftSidebar()}
         >
-          <PanelLeft size={15} />
+          <PanelLeft size={14.5} strokeWidth={1.7} />
         </button>
 
         <div ref={fileMenuRef} className="mf-no-drag" style={{ position: 'relative' }}>
           <button
             type="button"
-            className="mf-icon-btn"
+            className={`mf-icon-btn ${fileMenuOpen ? 'is-active' : ''}`}
             data-testid="file-menu-btn"
             onClick={() => setFileMenuOpen((v) => !v)}
-            style={{ padding: '0 8px', fontSize: 12.5, fontWeight: 500 }}
+            style={{ padding: '0 8px', fontSize: 12, fontWeight: 500 }}
           >
             <span>File</span>
-            <ChevronDown size={12} />
+            <ChevronDown size={11.5} />
           </button>
 
           {fileMenuOpen && (
             <div
               className="mf-dropdown"
               data-testid="file-menu-dropdown"
-              style={{ top: 34, left: 0, width: 246 }}
+              style={{ top: 32, left: 0, width: 250 }}
             >
               <button
                 type="button"
@@ -174,10 +182,11 @@ export const TitleBar: React.FC = () => {
                   <div className="mf-menu-sep" />
                   <div
                     style={{
-                      padding: '4px 9px 2px',
-                      fontSize: 10.5,
+                      padding: '4px 11px 2px',
+                      fontSize: 10,
                       fontWeight: 600,
-                      color: 'var(--text-muted)',
+                      color: 'var(--ink-2)',
+                      letterSpacing: '0.09em',
                       textTransform: 'uppercase',
                     }}
                   >
@@ -240,10 +249,11 @@ export const TitleBar: React.FC = () => {
               <div className="mf-menu-sep" />
               <div
                 style={{
-                  padding: '4px 9px 2px',
-                  fontSize: 10.5,
+                  padding: '4px 11px 2px',
+                  fontSize: 10,
                   fontWeight: 600,
-                  color: 'var(--text-muted)',
+                  color: 'var(--ink-2)',
+                  letterSpacing: '0.09em',
                   textTransform: 'uppercase',
                 }}
               >
@@ -403,63 +413,80 @@ export const TitleBar: React.FC = () => {
         </div>
       </div>
 
+      {/* Center: Mode Switcher [ Map | Draw ] + Quick Command Palette */}
       <div className="mf-titlebar-center">
+        <div className="mf-mode-switch mf-no-drag" role="group" aria-label="Workspace mode">
+          <button
+            type="button"
+            className={`mf-mode-btn ${canvasMode === 'map' ? 'is-active' : ''}`}
+            data-testid="mode-map-btn"
+            title="Mind Map Mode (V)"
+            onClick={() => setCanvasMode('map')}
+          >
+            <Network size={12.5} strokeWidth={1.8} />
+            <span>Map</span>
+          </button>
+          <button
+            type="button"
+            className={`mf-mode-btn ${canvasMode === 'draw' ? 'is-active' : ''}`}
+            data-testid="mode-draw-btn"
+            title="Freehand Ink Mode (D)"
+            onClick={() => setCanvasMode('draw')}
+          >
+            <PenTool size={12.5} strokeWidth={1.8} />
+            <span>Draw</span>
+          </button>
+        </div>
+
         <button
           type="button"
           className="mf-cmd-trigger mf-no-drag"
           data-testid="command-palette-trigger"
+          title="Command Palette (⌘K)"
           onClick={() => setCommandPaletteOpen(true)}
         >
-          <Search size={13} />
-          <span className="mf-cmd-trigger-label">Search or run command...</span>
+          <Search size={12} />
+          <span className="mf-cmd-trigger-label">Commands</span>
           <kbd className="kbd">⌘K</kbd>
         </button>
       </div>
 
+      {/* Right: Tag Filter, Quick Entry, Focus, Paper Toggle, Aa E-Ink Settings, Refresh, Inspector */}
       <div className="mf-titlebar-right">
         {activeTagFilterIds.length > 0 && (
           <button
             type="button"
-            className="mf-pill-btn mf-no-drag"
+            className="mf-pill-btn is-red mf-no-drag"
             data-testid="clear-tag-filter-btn"
             onClick={clearTagFilters}
-            style={{
-              color: 'var(--accent)',
-              borderColor: 'color-mix(in srgb, var(--accent) 45%, transparent)',
-            }}
           >
-            <Tag size={12} />
-            <span>{activeTagFilterIds.length} Tag Filter ×</span>
+            <Tag size={11.5} />
+            <span>{activeTagFilterIds.length} Tag ×</span>
           </button>
         )}
 
         {updateAvailableCount > 0 && (
           <button
             type="button"
-            className="mf-pill-btn mf-no-drag"
+            className="mf-pill-btn is-red mf-no-drag"
             data-testid="titlebar-update-btn"
             title={`${updateAvailableCount} update${updateAvailableCount === 1 ? '' : 's'} available`}
             onClick={() => setUpdateModalOpen(true)}
-            style={{
-              color: 'var(--accent)',
-              background: 'var(--accent-soft)',
-              borderColor: 'color-mix(in srgb, var(--accent) 45%, transparent)',
-            }}
           >
-            <Download size={12} />
+            <Download size={11.5} />
             <span>Update ({updateAvailableCount})</span>
           </button>
         )}
 
         <button
           type="button"
-          className="mf-pill-btn mf-no-drag"
+          className="mf-icon-btn mf-no-drag"
           title="Quick Entry Outline (⌘⇧E)"
+          aria-label="Quick Entry Outline"
           data-testid="quick-entry-btn"
           onClick={() => setQuickEntryOpen(true)}
         >
-          <ListPlus size={13} />
-          <span>Quick Entry</span>
+          <ListPlus size={14.5} strokeWidth={1.7} />
         </button>
 
         <button
@@ -470,29 +497,52 @@ export const TitleBar: React.FC = () => {
           data-testid="focus-mode-btn"
           onClick={() => toggleFocusMode()}
         >
-          <Crosshair size={15} />
+          <Crosshair size={14.5} strokeWidth={1.7} />
         </button>
 
         <button
           type="button"
           className="mf-icon-btn mf-no-drag"
-          title={theme.mode === 'dark' ? 'Switch to Paper Light' : 'Switch to Monochrome Red'}
-          aria-label="Toggle Light/Dark Theme"
+          title={theme.mode === 'dark' ? 'Switch to Warm E-Ink Paper' : 'Switch to Night E-Ink'}
+          aria-label="Toggle Warm/Night Paper"
           data-testid="theme-quick-toggle"
           onClick={toggleDarkLight}
         >
-          {theme.mode === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
+          {theme.mode === 'dark' ? <Sun size={14.5} strokeWidth={1.7} /> : <Moon size={14.5} strokeWidth={1.7} />}
+        </button>
+
+        <button
+          type="button"
+          className={`mf-aa-btn mf-no-drag ${einkSettingsOpen ? 'is-active' : ''}`}
+          title="E-Ink Paper & Typography Settings"
+          aria-label="E-Ink Display Settings"
+          aria-expanded={einkSettingsOpen}
+          data-testid="eink-aa-btn"
+          onClick={() => setEInkSettingsOpen(!einkSettingsOpen)}
+        >
+          Aa
+        </button>
+
+        <button
+          type="button"
+          className="mf-icon-btn is-bordered mf-no-drag"
+          title="E-Ink Full Screen Refresh"
+          aria-label="E-Ink Refresh"
+          data-testid="eink-refresh-btn"
+          onClick={() => triggerEInkRefresh('manual')}
+        >
+          <RefreshCw size={13} strokeWidth={1.75} />
         </button>
 
         <button
           type="button"
           className={`mf-icon-btn mf-no-drag ${rightInspectorOpen ? 'is-active' : ''}`}
-          title="Toggle Inspector (⌘⇧2)"
+          title="Toggle Inspector Drawer (⌘⇧2)"
           aria-label="Toggle Inspector"
           data-testid="toggle-inspector-btn"
           onClick={() => toggleRightInspector()}
         >
-          <PanelRight size={15} />
+          <PanelRight size={14.5} strokeWidth={1.7} />
         </button>
       </div>
     </header>

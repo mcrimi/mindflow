@@ -37,14 +37,14 @@ interface NodeInspectorProps {
 }
 
 const FILL_SWATCHES = [
-  '#1C1F26',
-  '#172554',
-  '#064E3B',
-  '#451A03',
-  '#4C0519',
-  '#3B0764',
-  '#F8FAFC',
-  '#E4E4E7',
+  '#ECEBE6',
+  '#E2E2DF',
+  '#D6D5CE',
+  '#454440',
+  '#1B1B19',
+  '#B22820',
+  '#F5F4F0',
+  '#262624',
 ];
 
 const FONT_SIZE_PRESETS = [
@@ -142,11 +142,11 @@ export const NodeInspector: React.FC<NodeInspectorProps> = ({ doc, nodes }) => {
   };
 
   const shapes: { id: NodeShape; label: string }[] = [
-    { id: 'rounded', label: 'Rounded' },
+    { id: 'rectangle', label: 'Plate' },
+    { id: 'underline', label: 'Rule' },
+    { id: 'rounded', label: 'Soft' },
     { id: 'pill', label: 'Pill' },
-    { id: 'underline', label: 'Line' },
-    { id: 'rectangle', label: 'Box' },
-    { id: 'diamond', label: 'Gem' },
+    { id: 'diamond', label: 'Frame' },
   ];
 
   const strokes: StrokeStyle[] = ['solid', 'dashed', 'dotted'];
@@ -186,18 +186,17 @@ export const NodeInspector: React.FC<NodeInspectorProps> = ({ doc, nodes }) => {
               justifyContent: 'space-between',
               gap: 8,
               padding: '8px 10px',
-              borderRadius: 'var(--radius-sm)',
-              background: 'color-mix(in srgb, var(--accent) 12%, var(--canvas-bg))',
-              border: '1px solid color-mix(in srgb, var(--accent) 36%, transparent)',
+              background: 'var(--surface-elevated)',
+              border: '1px solid var(--ink)',
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 7, minWidth: 0 }}>
-              <Layers size={14} style={{ color: 'var(--accent)', flexShrink: 0 }} />
+              <Layers size={14} style={{ color: 'var(--ink)', flexShrink: 0 }} />
               <div style={{ minWidth: 0 }}>
-                <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--text-primary)' }}>
+                <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--ink)' }}>
                   {nodes.length} nodes selected
                 </div>
-                <div style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>
+                <div style={{ fontSize: 10.5, color: 'var(--ink-2)' }}>
                   Edits apply to all selected
                 </div>
               </div>
@@ -581,11 +580,10 @@ export const NodeInspector: React.FC<NodeInspectorProps> = ({ doc, nodes }) => {
                 style={{
                   width: 20,
                   height: 20,
-                  borderRadius: '50%',
                   background: c,
                   border: active
-                    ? '2px solid var(--text-primary)'
-                    : '1px solid rgba(255,255,255,0.18)',
+                    ? '2px solid var(--editorial-red)'
+                    : '1px solid var(--ink)',
                 }}
               />
             );
@@ -618,17 +616,16 @@ export const NodeInspector: React.FC<NodeInspectorProps> = ({ doc, nodes }) => {
                 onClick={() =>
                   applyStyle({
                     fillColor: c,
-                    textColor: getContrastInk(c) === '#09090B' ? '#09090B' : '#F8FAFC',
+                    textColor: getContrastInk(c) === '#09090B' ? '#1B1B19' : '#ECEBE6',
                   })
                 }
                 style={{
                   width: 20,
                   height: 20,
-                  borderRadius: 5,
                   background: c,
                   border: active
-                    ? '2px solid var(--accent)'
-                    : '1px solid rgba(255,255,255,0.18)',
+                    ? '2px solid var(--editorial-red)'
+                    : '1px solid var(--ink)',
                 }}
               />
             );

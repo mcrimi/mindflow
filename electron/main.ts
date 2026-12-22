@@ -503,7 +503,7 @@ function createWindow(): void {
     height: 880,
     minWidth: 960,
     minHeight: 620,
-    backgroundColor: '#0C0D0F',
+    backgroundColor: '#ECEBE6',
     title: 'MindFlow',
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
     trafficLightPosition: process.platform === 'darwin' ? { x: 14, y: 14 } : undefined,

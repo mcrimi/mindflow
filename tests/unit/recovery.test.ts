@@ -46,22 +46,25 @@ describe('electron/recovery, Starlight B&W theme, and curated fonts', () => {
     }
   });
 
-  it('provides Starlight B&W cosmic theme, high-contrast ink, and 14 curated font presets', () => {
-    const starlight = BUILTIN_THEMES.find((t) => t.id === 'starlight');
-    expect(starlight).toBeDefined();
-    expect(starlight?.name).toBe('Starlight B&W');
-    expect(starlight?.mode).toBe('dark');
-    expect(getContrastInk(starlight?.accent)).toBe('#09090B');
-    expect(getContrastInk('#FFFFFF')).toBe('#09090B');
-    expect(getContrastInk('#EF4444')).toBe('#FFFFFF');
-    expect(getContrastInk('#5E9EFF')).toBe('#FFFFFF');
+  it('provides Warm, Grey, and Night E-Ink paper themes, high-contrast ink, and curated e-reader fonts', () => {
+    const warm = BUILTIN_THEMES.find((t) => t.id === 'eink-warm');
+    const grey = BUILTIN_THEMES.find((t) => t.id === 'eink-grey');
+    const night = BUILTIN_THEMES.find((t) => t.id === 'eink-night');
+    expect(warm?.canvasBg).toBe('#ECEBE6');
+    expect(grey?.canvasBg).toBe('#E2E2DF');
+    expect(night?.canvasBg).toBe('#161615');
+    expect(night?.mode).toBe('dark');
+    expect(getContrastInk(night?.accent)).toBe('#09090B');
+    expect(getContrastInk(warm?.accent)).toBe('#FFFFFF');
+    expect(getContrastInk('#B22820')).toBe('#FFFFFF');
 
-    expect(FONT_PRESETS.length).toBeGreaterThanOrEqual(14);
+    expect(FONT_PRESETS.length).toBeGreaterThanOrEqual(9);
     const fontIds = new Set(FONT_PRESETS.map((f) => f.id));
-    expect(fontIds.has('geometric')).toBe(true);
-    expect(fontIds.has('condensed')).toBe(true);
-    expect(fontIds.has('baskerville')).toBe(true);
-    expect(fontIds.has('didot-pair')).toBe(true);
+    expect(fontIds.has('literata')).toBe(true);
+    expect(fontIds.has('garamond')).toBe(true);
+    expect(fontIds.has('charter')).toBe(true);
+    expect(fontIds.has('source-sans')).toBe(true);
+    expect(fontIds.has('ibm-mono')).toBe(true);
     expect(fontIds.has('typewriter')).toBe(true);
     expect(fontIds.has('handwritten')).toBe(true);
   });

@@ -403,8 +403,8 @@ export const NodeItem: React.FC<NodeItemProps> = React.memo(
               maxWidth: Math.min(240, node.image.width || 160),
               maxHeight: 160,
               objectFit: 'cover',
-              borderRadius: 6,
-              border: '1px solid var(--border-subtle)',
+              border: '1px solid var(--line)',
+              filter: 'grayscale(1) contrast(1.04)',
             }}
           />
         )}
@@ -414,22 +414,26 @@ export const NodeItem: React.FC<NodeItemProps> = React.memo(
             {node.tagIds.map((tid) => {
               const tag = doc.tags[tid];
               if (!tag) return null;
+              const isRedTag =
+                tag.color.toLowerCase() === '#b22820' ||
+                tag.color.toLowerCase() === '#d9483b' ||
+                tag.color.toLowerCase() === '#ef4444';
+              const tagStroke = isRedTag ? 'var(--editorial-red)' : 'var(--ink)';
               return (
                 <span
                   key={tid}
                   className="mf-tag-pill"
                   style={{
-                    color: tag.color,
-                    background: `${tag.color}20`,
-                    border: `1px solid ${tag.color}44`,
+                    color: tagStroke,
+                    background: 'var(--paper)',
+                    border: `1px solid ${tagStroke}`,
                   }}
                 >
                   <span
                     style={{
-                      width: 5,
-                      height: 5,
-                      borderRadius: '50%',
-                      background: tag.color,
+                      width: 4,
+                      height: 4,
+                      background: tagStroke,
                     }}
                   />
                   {tag.name}
@@ -443,9 +447,9 @@ export const NodeItem: React.FC<NodeItemProps> = React.memo(
                 data-testid={`decorator-badge-${node.id}-${id}`}
                 className="mf-tag-pill"
                 style={{
-                  color: badge.color ?? 'var(--text-secondary)',
-                  background: badge.background ?? 'var(--surface-elevated)',
-                  border: '1px solid var(--border-subtle)',
+                  color: 'var(--ink)',
+                  background: 'var(--paper)',
+                  border: '1px solid var(--ink)',
                 }}
               >
                 {badge.text}

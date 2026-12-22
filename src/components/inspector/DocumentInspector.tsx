@@ -68,7 +68,7 @@ export const DocumentInspector: React.FC = () => {
   const taskOpts = { ...DEFAULT_TASK_OPTIONS, ...(doc.taskOptions ?? {}) };
   const currentSkin: MapStyleSkin = doc.mapSkin ?? 'cards';
   const currentDensity: SpacingDensity = doc.density ?? 'balanced';
-  const currentFont = doc.fontPreset ?? 'system';
+  const currentFont = doc.fontPreset ?? 'literata';
   const smartLayoutEnabled = doc.smartLayout !== false;
 
   const layouts: { id: LayoutMode; label: string }[] = [
@@ -83,10 +83,10 @@ export const DocumentInspector: React.FC = () => {
     { id: 'straight', label: 'Straight' },
   ];
   const mapSkins: { id: MapStyleSkin; label: string }[] = [
-    { id: 'cards', label: 'Cards' },
-    { id: 'underline', label: 'Underline' },
-    { id: 'tinted-pills', label: 'Pills' },
-    { id: 'wireframe', label: 'Wireframe' },
+    { id: 'cards', label: 'Plates' },
+    { id: 'underline', label: 'Ruled' },
+    { id: 'tinted-pills', label: 'Tinted' },
+    { id: 'wireframe', label: 'Dashed' },
   ];
   const densities: { id: SpacingDensity; label: string }[] = [
     { id: 'compact', label: 'Compact' },
@@ -94,8 +94,8 @@ export const DocumentInspector: React.FC = () => {
     { id: 'airy', label: 'Airy' },
   ];
   const checkboxStyles: { id: CheckboxStyle; label: string }[] = [
-    { id: 'circle', label: 'Circle' },
     { id: 'square', label: 'Square' },
+    { id: 'circle', label: 'Circle' },
     { id: 'diamond', label: 'Diamond' },
     { id: 'radial', label: 'Radial' },
   ];
@@ -110,9 +110,9 @@ export const DocumentInspector: React.FC = () => {
     { id: 'bar', label: 'Bar' },
   ];
   const motionModes: { id: MotionMode; label: string }[] = [
+    { id: 'reduced', label: 'E-Ink' },
     { id: 'snappy', label: 'Snappy' },
-    { id: 'expressive', label: 'Expressive' },
-    { id: 'reduced', label: 'Reduced' },
+    { id: 'expressive', label: 'Fluid' },
   ];
 
   const tags = Object.values(doc.tags);
@@ -125,7 +125,7 @@ export const DocumentInspector: React.FC = () => {
           <span className="mf-insp-label">Layout</span>
           <button
             type="button"
-            style={{ fontSize: 11, color: 'var(--accent)', display: 'inline-flex', alignItems: 'center', gap: 4 }}
+            style={{ fontSize: 11, color: 'var(--ink)', textDecoration: 'underline', display: 'inline-flex', alignItems: 'center', gap: 4 }}
             onClick={reorganizeLayout}
           >
             <Sparkles size={11} /> Reorganize
@@ -157,17 +157,16 @@ export const DocumentInspector: React.FC = () => {
             justifyContent: 'space-between',
             gap: 8,
             padding: '7px 9px',
-            borderRadius: 'var(--radius-sm)',
-            background: smartLayoutEnabled ? 'var(--accent-soft)' : 'var(--canvas-bg)',
-            border: `1px solid ${smartLayoutEnabled ? 'color-mix(in srgb, var(--accent) 45%, transparent)' : 'var(--border-subtle)'}`,
+            background: smartLayoutEnabled ? 'var(--surface-elevated)' : 'var(--paper)',
+            border: `1px solid ${smartLayoutEnabled ? 'var(--ink)' : 'var(--line)'}`,
             textAlign: 'left',
           }}
         >
           <span style={{ display: 'flex', flexDirection: 'column', gap: 1, minWidth: 0 }}>
-            <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--text-primary)' }}>
+            <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--ink)' }}>
               Auto-Tidy Tree
             </span>
-            <span style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>
+            <span style={{ fontSize: 10.5, color: 'var(--ink-2)' }}>
               {smartLayoutEnabled
                 ? 'Self-organizing & balanced'
                 : 'Freeform manual positioning'}
@@ -175,17 +174,17 @@ export const DocumentInspector: React.FC = () => {
           </span>
           <span
             style={{
-              fontSize: 10.5,
-              fontWeight: 600,
+              fontSize: 10,
+              fontFamily: 'var(--font-mono)',
+              fontWeight: 500,
               padding: '2px 7px',
-              borderRadius: 999,
               flexShrink: 0,
-              background: smartLayoutEnabled ? 'var(--accent)' : 'var(--surface-elevated)',
-              color: smartLayoutEnabled ? 'var(--accent-contrast, #ffffff)' : 'var(--text-muted)',
-              border: smartLayoutEnabled ? 'none' : '1px solid var(--border-subtle)',
+              background: smartLayoutEnabled ? 'var(--ink)' : 'var(--paper)',
+              color: smartLayoutEnabled ? 'var(--paper)' : 'var(--ink-2)',
+              border: '1px solid var(--ink)',
             }}
           >
-            {smartLayoutEnabled ? 'On' : 'Off'}
+            {smartLayoutEnabled ? 'ON' : 'OFF'}
           </span>
         </button>
 
@@ -224,16 +223,16 @@ export const DocumentInspector: React.FC = () => {
         </div>
 
         <span className="mf-insp-label" style={{ marginTop: 6 }}>
-          Canvas Surface
+          Paper Surface
         </span>
         <div className="mf-segmented">
           <button
             type="button"
-            data-testid="canvas-bg-clean"
-            className={`mf-segmented-btn ${doc.canvasBackground === 'clean' ? 'is-active' : ''}`}
-            onClick={() => setCanvasBackground('clean')}
+            data-testid="canvas-bg-blank"
+            className={`mf-segmented-btn ${doc.canvasBackground === 'blank' ? 'is-active' : ''}`}
+            onClick={() => setCanvasBackground('blank')}
           >
-            Clean
+            Blank
           </button>
           <button
             type="button"
@@ -245,11 +244,19 @@ export const DocumentInspector: React.FC = () => {
           </button>
           <button
             type="button"
-            data-testid="canvas-bg-cosmos"
-            className={`mf-segmented-btn ${doc.canvasBackground === 'cosmos' ? 'is-active' : ''}`}
-            onClick={() => setCanvasBackground('cosmos')}
+            data-testid="canvas-bg-ruled"
+            className={`mf-segmented-btn ${doc.canvasBackground === 'ruled' ? 'is-active' : ''}`}
+            onClick={() => setCanvasBackground('ruled')}
           >
-            Cosmos
+            Ruled
+          </button>
+          <button
+            type="button"
+            data-testid="canvas-bg-grid"
+            className={`mf-segmented-btn ${doc.canvasBackground === 'grid' ? 'is-active' : ''}`}
+            onClick={() => setCanvasBackground('grid')}
+          >
+            Grid
           </button>
         </div>
       </div>
@@ -287,9 +294,9 @@ export const DocumentInspector: React.FC = () => {
                   minWidth: 0,
                   overflow: 'hidden',
                   padding: '6px 8px',
-                  borderRadius: 'var(--radius-sm)',
-                  background: active ? 'var(--accent-soft)' : 'var(--canvas-bg)',
-                  border: `1px solid ${active ? 'var(--accent)' : 'var(--border-subtle)'}`,
+                  background: active ? 'var(--ink)' : 'var(--paper)',
+                  color: active ? 'var(--paper)' : 'var(--ink)',
+                  border: `1px solid ${active ? 'var(--ink)' : 'var(--line)'}`,
                   textAlign: 'left',
                   display: 'flex',
                   flexDirection: 'column',
@@ -298,10 +305,10 @@ export const DocumentInspector: React.FC = () => {
               >
                 <span
                   style={{
-                    fontSize: 11.5,
+                    fontSize: 12,
                     fontWeight: 600,
                     fontFamily: fp.nodeFont,
-                    color: active ? 'var(--text-primary)' : 'var(--text-secondary)',
+                    color: active ? 'var(--paper)' : 'var(--ink)',
                     whiteSpace: 'nowrap',
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',
@@ -313,7 +320,8 @@ export const DocumentInspector: React.FC = () => {
                 <span
                   style={{
                     fontSize: 10,
-                    color: 'var(--text-muted)',
+                    color: active ? 'var(--paper)' : 'var(--ink-2)',
+                    opacity: active ? 0.78 : 1,
                     whiteSpace: 'nowrap',
                     overflow: 'hidden',
                     textOverflow: 'ellipsis',
@@ -328,10 +336,10 @@ export const DocumentInspector: React.FC = () => {
         </div>
       </div>
 
-      {/* Theme Gallery */}
+      {/* E-Ink Paper Gallery */}
       <div className="mf-insp-section">
-        <span className="mf-insp-label">Themes ({allThemes.length})</span>
-        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 6 }}>
+        <span className="mf-insp-label">E-Ink Paper ({allThemes.length})</span>
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 6 }}>
           {allThemes.map((t) => {
             const active = doc.themeId === t.id;
             return (
@@ -343,21 +351,22 @@ export const DocumentInspector: React.FC = () => {
                 style={{
                   minWidth: 0,
                   overflow: 'hidden',
-                  padding: '8px 9px',
-                  borderRadius: 'var(--radius-sm)',
+                  padding: '8px 10px',
                   background: t.canvasBg,
-                  border: `1.5px solid ${active ? t.accent : t.borderStrong}`,
+                  border: active ? `2px solid ${t.borderStrong}` : `1px solid ${t.borderSubtle}`,
                   textAlign: 'left',
                   display: 'flex',
-                  flexDirection: 'column',
-                  gap: 6,
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 8,
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 4, minWidth: 0 }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
                   <span
                     style={{
-                      fontSize: 11.5,
+                      fontSize: 12.5,
                       fontWeight: 600,
+                      fontFamily: 'var(--font-serif)',
                       color: t.textPrimary,
                       whiteSpace: 'nowrap',
                       overflow: 'hidden',
@@ -366,19 +375,35 @@ export const DocumentInspector: React.FC = () => {
                   >
                     {t.name}
                   </span>
+                  <span
+                    style={{
+                      fontSize: 10,
+                      fontFamily: 'var(--font-mono)',
+                      color: t.textSecondary,
+                    }}
+                  >
+                    {t.canvasBg} · {t.textPrimary}
+                  </span>
                 </div>
-                <div style={{ display: 'flex', gap: 3 }}>
-                  {t.branchPalette.slice(0, 5).map((c) => (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
+                  <span
+                    style={{
+                      width: 12,
+                      height: 12,
+                      background: t.textPrimary,
+                      border: `1px solid ${t.borderStrong}`,
+                    }}
+                  />
+                  {t.editorialAccent && (
                     <span
-                      key={c}
                       style={{
-                        width: 10,
-                        height: 4,
-                        borderRadius: 2,
-                        background: c,
+                        width: 12,
+                        height: 12,
+                        background: t.editorialAccent,
+                        border: `1px solid ${t.borderStrong}`,
                       }}
                     />
-                  ))}
+                  )}
                 </div>
               </button>
             );

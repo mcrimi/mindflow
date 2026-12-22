@@ -74,11 +74,11 @@ export type DropTarget =
   | { type: 'after'; targetId: string }
   | { type: 'canvas'; worldPoint: { x: number; y: number } };
 
-const H_GAP_ROOT = 56;
-const H_GAP_DEEP = 38;
+const H_GAP_ROOT = 58;
+const H_GAP_DEEP = 40;
 const H_GAP_ROOT_UNDERLINE = 50;
 const H_GAP_DEEP_UNDERLINE = 34;
-const V_GAP = 16;
+const V_GAP = 20;
 const V_GAP_VERTICAL = 58;
 const H_GAP_VERTICAL = 22;
 

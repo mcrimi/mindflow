@@ -87,6 +87,7 @@ export default e2eDiskPlugin;
       expect(isDesktop).toBe(true);
 
       // Verify disk TS plugin transpiled and loaded automatically
+      await win.getByTestId('toggle-inspector-btn').click();
       await win.getByTestId('inspector-tab-document').click();
       await expect(win.getByTestId('plugin-row-e2e-disk-ts-plugin')).toBeVisible();
       await expect(win.getByTestId('plugin-toggle-e2e-disk-ts-plugin')).toContainText('Enabled');
